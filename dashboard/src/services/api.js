@@ -2,11 +2,63 @@
  * REST API & WebSocket URL client for the SmartHealth IoT FastAPI backend.
  */
 
-const DEFAULT_TIMEOUT_MS = 6000;
+const DEFAULT_TIMEOUT_MS = 10000;
+
+function isLocalHostname(value) {
+  return /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|\/|$)/i.test(value);
+}
+
+export function normalizeHttpBaseUrl(rawValue) {
+  const trimmed = (rawValue || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const scheme = isLocalHostname(trimmed) ? 'http://' : 'https://';
+  return `${scheme}${trimmed}`;
+}
+
+export function normalizeWebSocketUrl(rawValue) {
+  const trimmed = (rawValue || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  const withScheme = /^wss?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^https?:\/\//i.test(trimmed)
+    ? trimmed.replace(/^http/i, 'ws')
+    : `${isLocalHostname(trimmed) ? 'ws://' : 'wss://'}${trimmed}`;
+
+  try {
+    const parsed = new URL(withScheme);
+    if (!parsed.pathname || parsed.pathname === '/') {
+      parsed.pathname = '/ws/health';
+    }
+    return parsed.toString();
+  } catch {
+    return withScheme;
+  }
+}
 
 export function getApiBaseUrl() {
-  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim();
-  return configured.replace(/\/+$/, '');
+  const configuredApi = normalizeHttpBaseUrl(import.meta.env.VITE_API_BASE_URL);
+  if (configuredApi) {
+    return configuredApi;
+  }
+
+  const configuredWs = normalizeWebSocketUrl(import.meta.env.VITE_WS_URL);
+  if (configuredWs && /^wss?:\/\//i.test(configuredWs)) {
+    try {
+      const wsUrl = new URL(configuredWs);
+      const httpProto = wsUrl.protocol === 'wss:' ? 'https:' : 'http:';
+      return `${httpProto}//${wsUrl.host}`;
+    } catch {
+      return '';
+    }
+  }
+
+  return '';
 }
 
 export function buildApiUrl(path, params = {}) {
@@ -25,7 +77,7 @@ export function buildApiUrl(path, params = {}) {
 }
 
 export function buildWebSocketUrl() {
-  const configuredWs = (import.meta.env.VITE_WS_URL || '').trim();
+  const configuredWs = normalizeWebSocketUrl(import.meta.env.VITE_WS_URL);
   const apiBase = getApiBaseUrl();
   const wsToken = (import.meta.env.VITE_WS_TOKEN || '').trim();
 
