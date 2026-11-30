@@ -269,7 +269,7 @@
   background-color: var(--color-danger);
 }
 
-.status-disconnected {
+.vital-status-dot.status-disconnected {
   background-color: var(--color-text-muted);
 }
 
@@ -366,6 +366,42 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.ecg-footer-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.ecg-latency-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ecg-latency-value {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum' 1;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.latency-normal {
+  color: var(--color-text);
+}
+
+.latency-elevated {
+  color: var(--color-warning);
+}
+
+.latency-high {
+  color: var(--color-danger);
+}
+
+.latency-muted {
+  color: var(--color-text-muted);
 }
 
 .signal-label {

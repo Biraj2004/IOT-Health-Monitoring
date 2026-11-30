@@ -16,6 +16,7 @@ export function ECGMonitor({
   signalQuality = 'Good',
   ecgSamples = [],
   ecgBatchId = 0,
+  latencyMs = null,
   connectionStatus = 'connected',
   dataSource = 'live',
 }) {
@@ -53,6 +54,7 @@ export function ECGMonitor({
 
   useEffect(() => {
     if (!Array.isArray(ecgSamples) || ecgSamples.length === 0) {
+      sampleQueueRef.current.length = 0;
       return;
     }
     hasHardwareSamplesRef.current = true;
@@ -406,12 +408,15 @@ export function ECGMonitor({
     };
   }, [computeSample]);
 
-  const isLive = connectionStatus === 'connected';
-  const isDemo = !isLive && dataSource === 'demo';
+  const isLive = connectionStatus === 'connected' && dataSource === 'live';
+  const isDemo = connectionStatus !== 'connected' && dataSource === 'demo';
+  const isStale = connectionStatus === 'connected' && dataSource === 'stale';
   const pillLabel = isLive
     ? 'LIVE'
     : isDemo
     ? 'DEMO'
+    : isStale
+    ? 'NO DATA'
     : connectionStatus === 'reconnecting'
     ? 'RECONNECTING'
     : 'OFFLINE';
@@ -423,6 +428,15 @@ export function ECGMonitor({
   const normalizedQualityClass = (signalQuality || 'No signal')
     .toLowerCase()
     .replace(/\s+/g, '');
+
+  const hasLatency = typeof latencyMs === 'number' && Number.isFinite(latencyMs);
+  const latencyStateClass = !hasLatency
+    ? 'latency-muted'
+    : latencyMs >= 500
+    ? 'latency-high'
+    : latencyMs >= 150
+    ? 'latency-elevated'
+    : 'latency-normal';
 
   return (
     <article className="ecg-monitor-card" aria-label="ECG Lead I Real-Time Plot">
@@ -439,11 +453,19 @@ export function ECGMonitor({
 
       <div className="ecg-card-footer">
         <span className="ecg-calibration">25 mm/s · 10 mm/mV</span>
-        <div className="ecg-signal-info">
-          <span className="signal-label">Signal quality: </span>
-          <strong className={`signal-state state-${normalizedQualityClass}`}>
-            {signalQuality}
-          </strong>
+        <div className="ecg-footer-meta">
+          <div className="ecg-latency-info">
+            <span className="signal-label">Latency: </span>
+            <strong className={`ecg-latency-value ${latencyStateClass}`}>
+              {hasLatency ? `${Math.round(latencyMs)} ms` : '— ms'}
+            </strong>
+          </div>
+          <div className="ecg-signal-info">
+            <span className="signal-label">Signal quality: </span>
+            <strong className={`signal-state state-${normalizedQualityClass}`}>
+              {signalQuality}
+            </strong>
+          </div>
         </div>
       </div>
     </article>
