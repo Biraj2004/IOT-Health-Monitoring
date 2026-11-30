@@ -10,8 +10,12 @@ import {
 const IS_DEMO_FALLBACK_ENABLED =
   import.meta.env.VITE_ENABLE_DEMO_FALLBACK === 'true';
 const INITIAL_DEVICE_FILTER = (import.meta.env.VITE_DEVICE_ID || '').trim();
+const STALE_TIMEOUT_MS =
+  Number(import.meta.env.VITE_TELEMETRY_STALE_MS) > 0
+    ? Number(import.meta.env.VITE_TELEMETRY_STALE_MS)
+    : 4000;
 const MAX_EVENTS = 50;
-const PING_INTERVAL_MS = 25000;
+const PING_INTERVAL_MS = 10000;
 const RECONNECT_DELAYS_MS = [1000, 2000, 5000];
 
 const EMPTY_VITALS = {
@@ -156,12 +160,18 @@ export function useTelemetry() {
   );
   const [mlAnalysis, setMlAnalysis] = useState(null);
   const [ecgStream, setEcgStream] = useState({ samples: [], batchId: 0 });
+  const [telemetryLatencyMs, setTelemetryLatencyMs] = useState(null);
   const [eventLogs, setEventLogs] = useState([]);
 
   const wsRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
   const pingIntervalRef = useRef(null);
+  const pingSentPerfRef = useRef(null);
+  const wsRttMsRef = useRef(null);
+  const lastPacketReceivedAtRef = useRef(0);
+  const staleMarkedRef = useRef(false);
+  const activeDeviceRef = useRef(activeDeviceId);
   const selectedDeviceRef = useRef(selectedDeviceId);
   const seenAlertKeysRef = useRef(new Set());
   const lastPayloadKeyRef = useRef('');
@@ -172,6 +182,10 @@ export function useTelemetry() {
   useEffect(() => {
     selectedDeviceRef.current = selectedDeviceId;
   }, [selectedDeviceId]);
+
+  useEffect(() => {
+    activeDeviceRef.current = activeDeviceId;
+  }, [activeDeviceId]);
 
   const appendEvents = useCallback(
     (items) => {
@@ -257,26 +271,87 @@ export function useTelemetry() {
       }
 
       setActiveDeviceId(payloadDeviceId);
-      setDataSource(source);
+      const isDeviceOffline = data.device_status === 'offline';
 
-      setVitals((prev) => ({
-        heartRate:
-          typeof data.heart_rate === 'number'
-            ? Math.round(data.heart_rate)
-            : prev.heartRate,
-        spo2:
-          typeof data.spo2 === 'number' ? Math.round(data.spo2) : prev.spo2,
-        temperature:
-          typeof data.temperature === 'number'
-            ? Number(data.temperature.toFixed(1))
-            : prev.temperature,
-      }));
+      if (source === 'live') {
+        if (isDeviceOffline) {
+          lastPacketReceivedAtRef.current = 0;
+          staleMarkedRef.current = true;
+          setTelemetryLatencyMs(null);
+          setDataSource('unavailable');
+        } else {
+          lastPacketReceivedAtRef.current = Date.now();
+          staleMarkedRef.current = false;
+          setDataSource('live');
+
+          const parsedTs = data.timestamp ? Date.parse(data.timestamp) : NaN;
+          const deliveryDelta = Number.isFinite(parsedTs)
+            ? Date.now() - parsedTs
+            : NaN;
+          if (
+            Number.isFinite(deliveryDelta) &&
+            deliveryDelta >= 0 &&
+            deliveryDelta <= 10000
+          ) {
+            setTelemetryLatencyMs(Math.max(1, Math.round(deliveryDelta)));
+          } else if (
+            typeof data.latency_ms === 'number' ||
+            typeof wsRttMsRef.current === 'number'
+          ) {
+            const backendMs =
+              typeof data.latency_ms === 'number' ? data.latency_ms : 0;
+            const rttMs =
+              typeof wsRttMsRef.current === 'number' ? wsRttMsRef.current : 0;
+            setTelemetryLatencyMs(Math.max(1, Math.round(backendMs + rttMs)));
+          } else if (typeof data.prediction?.latency_ms === 'number') {
+            setTelemetryLatencyMs(
+              Math.max(1, Math.round(data.prediction.latency_ms))
+            );
+          } else {
+            setTelemetryLatencyMs(null);
+          }
+        }
+      } else {
+        setDataSource(isDeviceOffline ? 'unavailable' : source);
+        setTelemetryLatencyMs(null);
+      }
 
       const rawSensors = data.sensors || {};
-      const pulseConnected = Boolean(rawSensors.pulse_oximeter ?? true);
-      const tempConnected = Boolean(rawSensors.temp_probe ?? true);
-      const ecgConnected = Boolean(rawSensors.ecg ?? true);
-      const leadsConnected = Boolean(data.leads_connected ?? ecgConnected);
+      const pulseConnected = isDeviceOffline
+        ? false
+        : Boolean(rawSensors.pulse_oximeter ?? true);
+      const tempConnected = isDeviceOffline
+        ? false
+        : Boolean(rawSensors.temp_probe ?? true);
+      const ecgConnected = isDeviceOffline
+        ? false
+        : Boolean(rawSensors.ecg ?? true);
+      const leadsConnected = isDeviceOffline
+        ? false
+        : Boolean(data.leads_connected ?? ecgConnected);
+
+      setVitals({
+        heartRate:
+          isDeviceOffline ||
+          (!pulseConnected && !ecgConnected) ||
+          data.heart_rate === null
+            ? null
+            : typeof data.heart_rate === 'number'
+            ? Math.round(data.heart_rate)
+            : null,
+        spo2:
+          isDeviceOffline || !pulseConnected || data.spo2 === null
+            ? null
+            : typeof data.spo2 === 'number'
+            ? Math.round(data.spo2)
+            : null,
+        temperature:
+          isDeviceOffline || !tempConnected || data.temperature === null
+            ? null
+            : typeof data.temperature === 'number'
+            ? Number(data.temperature.toFixed(1))
+            : null,
+      });
 
       setSensorStatus({
         pulseOximeter: {
@@ -293,18 +368,24 @@ export function useTelemetry() {
           name: 'ECG module',
           connected: ecgConnected,
           statusText: ecgConnected ? 'Connected' : 'Disconnected',
-          signalQuality: data.ecg_signal_quality || (leadsConnected ? 'Good' : 'Leads Off'),
+          signalQuality: isDeviceOffline
+            ? 'No signal'
+            : data.ecg_signal_quality ||
+              (leadsConnected ? 'Good' : 'Leads Off'),
           leadsConnected,
         },
       });
 
-      setMlAnalysis((prev) => buildMlState(data, prev));
-
-      if (Array.isArray(data.ecg_samples) && data.ecg_samples.length > 0) {
-        setEcgStream((prev) => ({
-          samples: data.ecg_samples,
-          batchId: prev.batchId + 1,
-        }));
+      if (isDeviceOffline) {
+        setEcgStream((prev) => ({ samples: [], batchId: prev.batchId + 1 }));
+      } else {
+        setMlAnalysis((prev) => buildMlState(data, prev));
+        if (Array.isArray(data.ecg_samples) && data.ecg_samples.length > 0) {
+          setEcgStream((prev) => ({
+            samples: data.ecg_samples,
+            batchId: prev.batchId + 1,
+          }));
+        }
       }
 
       const payloadTimestamp = data.timestamp || '';
@@ -467,6 +548,7 @@ export function useTelemetry() {
 
       setConnectionStatus(attempt >= 2 ? 'disconnected' : 'reconnecting');
       if (attempt >= 2 && !IS_DEMO_FALLBACK_ENABLED) {
+        setTelemetryLatencyMs(null);
         setSensorStatus((prev) => ({
           pulseOximeter: {
             ...prev.pulseOximeter,
@@ -513,18 +595,30 @@ export function useTelemetry() {
             deviceId: selectedDeviceRef.current || 'Backend',
           });
 
-          pingIntervalRef.current = setInterval(() => {
+          const sendPing = () => {
             if (socket.readyState === WebSocket.OPEN) {
+              pingSentPerfRef.current = performance.now();
               socket.send(JSON.stringify({ type: 'ping' }));
             }
-          }, PING_INTERVAL_MS);
+          };
+
+          sendPing();
+          pingIntervalRef.current = setInterval(sendPing, PING_INTERVAL_MS);
         };
 
         socket.onmessage = (event) => {
           if (!isMounted) return;
           try {
             const data = JSON.parse(event.data);
-            if (!data || data.type === 'pong') {
+            if (!data) return;
+            if (data.type === 'pong') {
+              if (pingSentPerfRef.current !== null) {
+                wsRttMsRef.current = Math.max(
+                  1,
+                  Math.round(performance.now() - pingSentPerfRef.current)
+                );
+                pingSentPerfRef.current = null;
+              }
               return;
             }
             setConnectionStatus('connected');
@@ -564,6 +658,33 @@ export function useTelemetry() {
       }
     };
   }, [addEvent, applyTelemetryPayload]);
+
+  // Real-time sensor staleness watchdog when hardware stops transmitting
+  useEffect(() => {
+    if (IS_DEMO_FALLBACK_ENABLED) return undefined;
+
+    const timer = setInterval(() => {
+      if (lastPacketReceivedAtRef.current === 0 || staleMarkedRef.current) {
+        return;
+      }
+      if (Date.now() - lastPacketReceivedAtRef.current > STALE_TIMEOUT_MS) {
+        staleMarkedRef.current = true;
+        setTelemetryLatencyMs(null);
+        setDataSource('stale');
+        setVitals(EMPTY_VITALS);
+        setEcgStream((prev) => ({ samples: [], batchId: prev.batchId + 1 }));
+        setSensorStatus(createIdleSensors('Disconnected'));
+        addEvent({
+          severity: 'warning',
+          category: 'Hardware',
+          message: `No telemetry received from ${activeDeviceRef.current || 'ESP32_001'} (${Math.round(STALE_TIMEOUT_MS / 1000)}s timeout)`,
+          deviceId: activeDeviceRef.current || 'ESP32_001',
+        });
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [addEvent]);
 
   // Opt-in offline demo simulation (only active when VITE_ENABLE_DEMO_FALLBACK=true)
   useEffect(() => {
@@ -695,6 +816,7 @@ export function useTelemetry() {
         return { heartRate: newHr, spo2: newSpo2, temperature: newTemp };
       });
 
+      setTelemetryLatencyMs(Math.round(4 + Math.random() * 6));
       setLastUpdated(formatTime());
     }, 2500);
 
@@ -711,6 +833,7 @@ export function useTelemetry() {
     mlAnalysis,
     ecgSamples: ecgStream.samples,
     ecgBatchId: ecgStream.batchId,
+    telemetryLatencyMs,
     deviceId: activeDeviceId,
     selectedDeviceId,
     onSelectDevice: setSelectedDeviceId,
