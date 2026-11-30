@@ -125,9 +125,9 @@ export function ECGMonitor({
       const rect = container.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
       const width = Math.max(0, Math.floor(rect.width));
-      // Height comes from CSS (.ecg-canvas breakpoints); fallback to 220px
+      // Height comes from CSS (.ecg-canvas breakpoints); fallback to 312px
       const cssHeight = Math.floor(canvas.getBoundingClientRect().height);
-      const height = cssHeight > 0 ? cssHeight : 220;
+      const height = cssHeight > 0 ? cssHeight : 312;
 
       canvas.width = width * dpr;
       canvas.height = height * dpr;
@@ -170,7 +170,7 @@ export function ECGMonitor({
       const gridHeight = Math.max(10, height - gutterTop - gutterBottom);
 
       const baselineY = gutterTop + gridHeight / 2; // 0 mV line
-      const mvScale = gridHeight / 2.2; // 1.0 mV maps to ~45% of half-height
+      const mvScale = gridHeight / 3.3; // 1.5 mV maps to ~45% of half-height
 
       // Advance cardiac cycle phase based on actual heart rate
       const hr = heartRateRef.current || 72;
@@ -347,11 +347,13 @@ export function ECGMonitor({
       ctx.textBaseline = 'middle';
 
       const yTicks = [
+        { label: '1.5', mv: 1.5 },
         { label: '1.0', mv: 1.0 },
         { label: '0.5', mv: 0.5 },
         { label: '0', mv: 0 },
         { label: '-0.5', mv: -0.5 },
-        { label: '-1.0', mv: -1.0 }
+        { label: '-1.0', mv: -1.0 },
+        { label: '-1.5', mv: -1.5 }
       ];
 
       yTicks.forEach(({ label, mv }) => {

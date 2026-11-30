@@ -344,7 +344,7 @@
 .ecg-canvas {
   display: block;
   width: 100%;
-  height: clamp(190px, 28vh, 220px);
+  height: clamp(260px, 38vh, 312px);
 }
 
 .ecg-card-footer {
@@ -1387,7 +1387,7 @@
   }
 
   .ecg-canvas {
-    height: 190px;
+    height: 268px;
   }
 }
 
@@ -1430,7 +1430,7 @@
   }
 
   .ecg-canvas {
-    height: 170px;
+    height: 238px;
   }
 }
 
