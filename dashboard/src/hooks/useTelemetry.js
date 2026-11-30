@@ -175,6 +175,7 @@ export function useTelemetry() {
   const selectedDeviceRef = useRef(selectedDeviceId);
   const seenAlertKeysRef = useRef(new Set());
   const lastPayloadKeyRef = useRef('');
+  const backendReachableRef = useRef(false);
   const recentHistoryRef = useRef([]);
   const lastAlertTimeRef = useRef({});
   const periodicLogCounterRef = useRef(0);
@@ -451,6 +452,7 @@ export function useTelemetry() {
       if (controller.signal.aborted) return;
 
       if (healthRes.status === 'fulfilled' && healthRes.value) {
+        backendReachableRef.current = true;
         setBackendMeta({
           reachable: true,
           database: healthRes.value.database || 'in-memory',
@@ -588,6 +590,45 @@ export function useTelemetry() {
           reconnectAttemptsRef.current = 0;
           setConnectionStatus('connected');
           setBackendMeta((prev) => ({ ...prev, reachable: true }));
+
+          if (!backendReachableRef.current) {
+            const deviceFilter = selectedDeviceRef.current || undefined;
+            Promise.allSettled([
+              fetchBackendHealth(),
+              fetchDevices(),
+              fetchAlerts({ limit: MAX_EVENTS, deviceId: deviceFilter }),
+            ]).then(([healthRes, devicesRes, alertsRes]) => {
+              if (!isMounted) return;
+              if (healthRes.status === 'fulfilled' && healthRes.value) {
+                backendReachableRef.current = true;
+                setBackendMeta({
+                  reachable: true,
+                  database: healthRes.value.database || 'in-memory',
+                  version: healthRes.value.version || null,
+                });
+              }
+              if (devicesRes.status === 'fulfilled' && Array.isArray(devicesRes.value)) {
+                setDevices(devicesRes.value);
+              }
+              if (alertsRes.status === 'fulfilled' && alertsRes.value?.alerts) {
+                appendEvents(
+                  alertsRes.value.alerts
+                    .slice()
+                    .reverse()
+                    .map((alert) => ({
+                      severity: alert.severity || 'warning',
+                      category: alert.category || 'System',
+                      message: alert.message || alert.text || '',
+                      deviceId: alert.device_id || deviceFilter || 'ESP32_001',
+                      timestamp: alert.timestamp || alert.created_at || undefined,
+                      rawTimestamp: alert.timestamp || alert.created_at || '',
+                      dedupe: true,
+                    }))
+                );
+              }
+            });
+          }
+
           addEvent({
             severity: 'nominal',
             category: 'Network',
@@ -657,7 +698,7 @@ export function useTelemetry() {
         wsRef.current = null;
       }
     };
-  }, [addEvent, applyTelemetryPayload]);
+  }, [addEvent, appendEvents, applyTelemetryPayload]);
 
   // Real-time sensor staleness watchdog when hardware stops transmitting
   useEffect(() => {
