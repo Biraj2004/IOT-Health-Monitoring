@@ -48,6 +48,7 @@ export function App() {
     mlAnalysis,
     ecgSamples,
     ecgBatchId,
+    telemetryLatencyMs,
     deviceId,
     selectedDeviceId,
     onSelectDevice,
@@ -76,13 +77,15 @@ export function App() {
   }
 
   const overviewSubtitle =
-    connectionStatus === 'connected'
+    connectionStatus === 'connected' && dataSource === 'live'
       ? 'Live readings from connected sensors.'
+      : dataSource === 'stale'
+      ? 'Sensor signal timed out; waiting for incoming hardware packets.'
       : dataSource === 'demo'
       ? 'Simulated baseline telemetry (backend offline).'
       : dataSource === 'snapshot'
-      ? 'Showing last recorded telemetry snapshot; reconnecting live stream.'
-      : 'Waiting for telemetry from FastAPI backend.';
+      ? 'Showing last recorded telemetry snapshot; waiting for live sensor stream.'
+      : 'Waiting for telemetry from connected hardware.';
 
   // Primary Clinical Dashboard
   return (
@@ -106,7 +109,7 @@ export function App() {
         </div>
 
         {/* 3. Vitals Readings Grid (Heart Rate, SpO2, Body Temperature) */}
-        <VitalsGrid vitals={vitals} />
+        <VitalsGrid vitals={vitals} sensors={sensorStatus} />
 
         {/* 4. Telemetry Monitor Grid (ECG Waveform + Hardware Sensor Status) */}
         <div className="monitor-grid">
@@ -116,6 +119,7 @@ export function App() {
             signalQuality={sensorStatus?.ecgModule?.signalQuality || 'No signal'}
             ecgSamples={ecgSamples}
             ecgBatchId={ecgBatchId}
+            latencyMs={telemetryLatencyMs}
             connectionStatus={connectionStatus}
             dataSource={dataSource}
           />

@@ -8,11 +8,15 @@ import { VitalCard } from './VitalCard';
  * - Oxygen Saturation SpO₂ (%)
  * - Body temperature (°C)
  */
-export function VitalsGrid({ vitals }) {
+export function VitalsGrid({ vitals, sensors }) {
   const { heartRate, spo2, temperature } = vitals;
   const hasHr = typeof heartRate === 'number' && Number.isFinite(heartRate);
   const hasSpo2 = typeof spo2 === 'number' && Number.isFinite(spo2);
   const hasTemp = typeof temperature === 'number' && Number.isFinite(temperature);
+
+  const pulseConnected = sensors?.pulseOximeter?.connected ?? true;
+  const tempConnected = sensors?.temperatureProbe?.connected ?? true;
+  const ecgConnected = sensors?.ecgModule?.connected ?? true;
 
   // Heart rate status evaluation
   const hrStatusType = !hasHr
@@ -21,7 +25,9 @@ export function VitalsGrid({ vitals }) {
     ? 'warning'
     : 'normal';
   const hrStatusText = !hasHr
-    ? 'Awaiting reading'
+    ? !pulseConnected && !ecgConnected
+      ? 'Sensor disconnected'
+      : 'Awaiting reading'
     : heartRate > 105
     ? 'Elevated rate'
     : heartRate < 50
@@ -37,7 +43,9 @@ export function VitalsGrid({ vitals }) {
     ? 'warning'
     : 'normal';
   const spo2StatusText = !hasSpo2
-    ? 'Awaiting reading'
+    ? !pulseConnected
+      ? 'Sensor disconnected'
+      : 'Awaiting reading'
     : spo2 < 90
     ? 'Low saturation'
     : spo2 < 95
@@ -51,7 +59,9 @@ export function VitalsGrid({ vitals }) {
     ? 'warning'
     : 'normal';
   const tempStatusText = !hasTemp
-    ? 'Awaiting reading'
+    ? !tempConnected
+      ? 'Sensor disconnected'
+      : 'Awaiting reading'
     : temperature > 37.8
     ? 'Elevated temperature'
     : temperature < 35.5
