@@ -2,18 +2,16 @@ import React, { useMemo } from 'react';
 
 /**
  * VitalCard Component
- * Displays a single primary vital measurement with optional monochrome session sparkline.
- * Adheres strictly to DESIGN-GUIDE.md:
- * - Current value is prominent (tabular numerals)
- * - Label and unit are secondary
- * - Status + session range are tertiary
- * - Zero gradients or decorative effects
+ * NHS / WHO Clinical Parameter Card:
+ * - Uppercase parameter label + clinical reference range on header
+ * - Prominent Public Sans tabular lining value + unit + monochrome sparkline
+ * - Crisp institutional status tag and session min-max summary
  */
 export function VitalCard({
   label,
   value,
   unit,
-  unitHint,
+  refRange,
   statusText = 'Within expected range',
   statusType = 'normal', // 'normal' | 'warning' | 'alert' | 'disconnected'
   sparklineValues = [],
@@ -59,13 +57,22 @@ export function VitalCard({
       ? 'var(--color-danger)'
       : statusType === 'warning'
       ? 'var(--color-warning)'
-      : 'var(--color-text-muted)';
+      : 'var(--color-nhs-blue)';
+
+  const badgeTag =
+    statusType === 'alert'
+      ? 'ALERT'
+      : statusType === 'warning'
+      ? 'REVIEW'
+      : statusType === 'disconnected'
+      ? 'NO DATA'
+      : 'NORMAL';
 
   return (
     <article className="vital-card" aria-label={`${label} reading`}>
       <div className="vital-card-header">
         <h2 className="vital-label">{label}</h2>
-        <span className="vital-unit-hint">{unitHint || unit}</span>
+        <span className="vital-unit-hint">{refRange || unit}</span>
       </div>
 
       <div className="vital-value-row">
@@ -76,23 +83,26 @@ export function VitalCard({
           <span className="vital-unit">{unit}</span>
         </div>
 
-        {sparkData && (
-          <svg
-            className="vital-sparkline"
-            viewBox={`0 0 ${sparkData.width} ${sparkData.height}`}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <polyline
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={sparkData.points}
-            />
-          </svg>
-        )}
+        <div className="vital-right-cluster">
+          <span className={`vital-badge-tag tag-${statusType}`}>{badgeTag}</span>
+          {sparkData && (
+            <svg
+              className="vital-sparkline"
+              viewBox={`0 0 ${sparkData.width} ${sparkData.height}`}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <polyline
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={sparkData.points}
+              />
+            </svg>
+          )}
+        </div>
       </div>
 
       <div className="vital-card-footer">

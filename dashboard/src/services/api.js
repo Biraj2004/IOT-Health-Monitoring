@@ -109,7 +109,15 @@ export function buildWebSocketUrl() {
 
 async function requestJson(
   path,
-  { params = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, allowNotFound = false } = {}
+  {
+    method = 'GET',
+    params = {},
+    body,
+    headers = {},
+    signal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    allowNotFound = false,
+  } = {}
 ) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -125,9 +133,22 @@ async function requestJson(
   }
 
   try {
+    const adminToken = (import.meta.env.VITE_ADMIN_TOKEN || '').trim();
+    const requestHeaders = {
+      Accept: 'application/json',
+      ...headers,
+    };
+    if (body !== undefined) {
+      requestHeaders['Content-Type'] = 'application/json';
+    }
+    if (method !== 'GET' && adminToken && !requestHeaders['X-Admin-Token']) {
+      requestHeaders['X-Admin-Token'] = adminToken;
+    }
+
     const response = await fetch(buildApiUrl(path, params), {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+      method,
+      headers: requestHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
 
@@ -135,12 +156,27 @@ async function requestJson(
       return null;
     }
 
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status} from ${path}`);
+      let detail = `HTTP ${response.status} from ${path}`;
+      if (isJson) {
+        try {
+          const errBody = await response.json();
+          if (typeof errBody?.detail === 'string') {
+            detail = errBody.detail;
+          } else if (Array.isArray(errBody?.detail) && errBody.detail[0]?.msg) {
+            detail = errBody.detail[0].msg;
+          }
+        } catch {
+          // Keep generic HTTP error detail
+        }
+      }
+      throw new Error(detail);
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
+    if (!isJson) {
       throw new Error(`Expected JSON from ${path}, received '${contentType || 'unknown'}'`);
     }
 
@@ -157,30 +193,98 @@ export function fetchBackendHealth({ signal } = {}) {
   return requestJson('/api/health', { signal });
 }
 
-export function fetchLatestReading({ deviceId, signal } = {}) {
+export function fetchLatestReading({ deviceId, patientId, signal } = {}) {
   return requestJson('/api/readings/latest', {
-    params: { device_id: deviceId },
+    params: { device_id: deviceId, patient_id: patientId },
     signal,
     allowNotFound: true,
   });
 }
 
-export function fetchReadingHistory({ limit = 50, deviceId, signal } = {}) {
+export function fetchReadingHistory({ limit = 50, deviceId, patientId, signal } = {}) {
   return requestJson('/api/readings/history', {
-    params: { limit, device_id: deviceId },
+    params: { limit, device_id: deviceId, patient_id: patientId },
     signal,
   });
 }
 
-export function fetchAlerts({ limit = 50, deviceId, signal } = {}) {
+export function fetchAlerts({ limit = 50, deviceId, patientId, signal } = {}) {
   return requestJson('/api/alerts', {
-    params: { limit, device_id: deviceId },
+    params: { limit, device_id: deviceId, patient_id: patientId },
     signal,
   });
 }
 
 export function fetchDevices({ signal } = {}) {
   return requestJson('/api/devices', { signal });
+}
+
+export function registerDevice(payload, { signal } = {}) {
+  return requestJson('/api/devices', {
+    method: 'POST',
+    body: payload,
+    signal,
+  });
+}
+
+export function deleteDevice(deviceId, { purgeTelemetry = false, signal } = {}) {
+  return requestJson(`/api/devices/${encodeURIComponent(deviceId)}`, {
+    method: 'DELETE',
+    params: { purge_telemetry: purgeTelemetry ? 'true' : 'false' },
+    signal,
+  });
+}
+
+export function fetchPatients({ status, search, signal } = {}) {
+  return requestJson('/api/patients', {
+    params: { status, search },
+    signal,
+  });
+}
+
+export function registerPatient(payload, { signal } = {}) {
+  return requestJson('/api/patients', {
+    method: 'POST',
+    body: payload,
+    signal,
+  });
+}
+
+export function updatePatient(patientId, payload, { signal } = {}) {
+  return requestJson(`/api/patients/${encodeURIComponent(patientId)}`, {
+    method: 'PATCH',
+    body: payload,
+    signal,
+  });
+}
+
+export function assignPatientDevice(patientId, deviceId, { signal } = {}) {
+  return requestJson(`/api/patients/${encodeURIComponent(patientId)}/assign`, {
+    method: 'POST',
+    body: { device_id: deviceId || null },
+    signal,
+  });
+}
+
+export function dischargePatient(patientId, { signal } = {}) {
+  return requestJson(`/api/patients/${encodeURIComponent(patientId)}/discharge`, {
+    method: 'POST',
+    signal,
+  });
+}
+
+export function fetchDatabaseSummary({ signal } = {}) {
+  return requestJson('/api/database/summary', { signal });
+}
+
+export function fetchDatabaseRecords(
+  collection,
+  { limit = 25, deviceId, patientId, search, signal } = {}
+) {
+  return requestJson(`/api/database/records/${encodeURIComponent(collection)}`, {
+    params: { limit, device_id: deviceId, patient_id: patientId, search },
+    signal,
+  });
 }
 
 export function fetchLatestPrediction({ signal } = {}) {

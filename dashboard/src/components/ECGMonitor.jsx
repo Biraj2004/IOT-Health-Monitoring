@@ -247,7 +247,7 @@ export function ECGMonitor({
 
     const drawGrid = (gridWidth, gridHeight) => {
       ctx.lineWidth = 0.5;
-      ctx.strokeStyle = '#F0E6E6';
+      ctx.strokeStyle = '#F1E6E6';
       ctx.beginPath();
       for (let x = GUTTER_LEFT; x <= GUTTER_LEFT + gridWidth; x += 5) {
         ctx.moveTo(x, GUTTER_TOP);
@@ -260,7 +260,7 @@ export function ECGMonitor({
       ctx.stroke();
 
       ctx.lineWidth = 0.75;
-      ctx.strokeStyle = '#E6D4D4';
+      ctx.strokeStyle = '#E6D2D2';
       ctx.beginPath();
       for (let x = GUTTER_LEFT; x <= GUTTER_LEFT + gridWidth; x += 25) {
         ctx.moveTo(x, GUTTER_TOP);
@@ -324,7 +324,7 @@ export function ECGMonitor({
         }
       }
 
-      ctx.fillStyle = '#245DDB';
+      ctx.fillStyle = '#005EB8';
       for (let i = 0; i < peaks.length; i += 1) {
         const px = peaks[i];
         const py = baselineY - bufferRef.current[px] * mvScale;
@@ -450,7 +450,7 @@ export function ECGMonitor({
       const eraseGap = 16;
 
       ctx.lineWidth = 1.75;
-      ctx.strokeStyle = '#E52B2B';
+      ctx.strokeStyle = '#DA291C';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
@@ -469,7 +469,7 @@ export function ECGMonitor({
       if (typeof activeVal === 'number') {
         ctx.beginPath();
         ctx.arc(GUTTER_LEFT + activeIdx, baselineY - activeVal * mvScale, 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#E52B2B';
+        ctx.fillStyle = '#DA291C';
         ctx.fill();
       }
 
@@ -479,7 +479,7 @@ export function ECGMonitor({
       if (anchor !== null && anchor >= 0 && anchor < gridWidth) {
         ctx.save();
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = '#008F72';
+        ctx.strokeStyle = '#007F3B';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(GUTTER_LEFT + anchor, GUTTER_TOP);
@@ -490,7 +490,7 @@ export function ECGMonitor({
       if (hover !== null && hover >= 0 && hover < gridWidth) {
         ctx.save();
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = '#586579';
+        ctx.strokeStyle = '#4C6272';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(GUTTER_LEFT + hover, GUTTER_TOP);
@@ -502,7 +502,7 @@ export function ECGMonitor({
         if (typeof hoverVal === 'number') {
           ctx.beginPath();
           ctx.arc(GUTTER_LEFT + hover, baselineY - hoverVal * mvScale, 3.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#172235';
+          ctx.fillStyle = '#212B32';
           ctx.fill();
         }
       }
@@ -511,12 +511,12 @@ export function ECGMonitor({
 
       // 3. Outer Grid Border
       ctx.lineWidth = 1;
-      ctx.strokeStyle = '#E6D4D4';
+      ctx.strokeStyle = '#E6D2D2';
       ctx.strokeRect(GUTTER_LEFT, GUTTER_TOP, gridWidth, gridHeight);
 
       // 4. Y-axis Scale Labels & Ticks (10 mm/mV standard)
       ctx.font = '500 10px "Public Sans", Inter, sans-serif';
-      ctx.fillStyle = '#778294';
+      ctx.fillStyle = '#4C6272';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
 

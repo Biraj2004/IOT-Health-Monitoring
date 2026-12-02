@@ -18,6 +18,7 @@ export function SessionHistoryPanel({
   historyPoints = [],
   thresholds = DEFAULT_THRESHOLDS,
   deviceId = 'ESP32_001',
+  activePatient = null,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeMetric, setActiveMetric] = useState('heartRate');
@@ -110,9 +111,18 @@ export function SessionHistoryPanel({
 
   const handleExportCsv = () => {
     if (historyPoints.length === 0) return;
-    const headers = ['timestamp', 'device_id', 'heart_rate_bpm', 'spo2_pct', 'temperature_c', 'anomaly_score'];
+    const headers = [
+      'timestamp',
+      'patient_id',
+      'device_id',
+      'heart_rate_bpm',
+      'spo2_pct',
+      'temperature_c',
+      'anomaly_score',
+    ];
     const rows = historyPoints.map((pt) => [
       pt.rawTimestamp || pt.timestamp,
+      pt.patientId || activePatient?.patient_id || '',
       pt.deviceId || deviceId,
       pt.heartRate ?? '',
       pt.spo2 ?? '',
@@ -123,8 +133,9 @@ export function SessionHistoryPanel({
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
+    const patientPart = activePatient?.patient_id ? `${activePatient.patient_id}-` : '';
     link.href = url;
-    link.download = `vital-session-${deviceId || 'ESP32'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `vital-session-${patientPart}${deviceId || 'ESP32'}-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -258,7 +269,7 @@ export function SessionHistoryPanel({
                 {/* Data Line */}
                 <polyline
                   fill="none"
-                  stroke="var(--color-accent)"
+                  stroke="var(--color-nhs-blue)"
                   strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
