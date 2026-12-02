@@ -258,6 +258,18 @@ export function useTelemetry() {
     setRegistryRevision((prev) => prev + 1);
   }, []);
 
+  const handleSelectDevice = useCallback((nextDeviceId) => {
+    lastPacketReceivedAtRef.current = 0;
+    lastEcgBatchPerfRef.current = 0;
+    staleMarkedRef.current = false;
+    setLivePatientTag(null);
+    setTelemetryLatencyMs(null);
+    setSelectedDeviceId(nextDeviceId);
+    if (nextDeviceId) {
+      setActiveDeviceId(nextDeviceId);
+    }
+  }, []);
+
   useEffect(() => {
     selectedDeviceRef.current = selectedDeviceId;
   }, [selectedDeviceId]);
@@ -620,14 +632,18 @@ export function useTelemetry() {
         const deviceExists =
           resolvedDevice &&
           devicesRes.value.some((d) => d.device_id === resolvedDevice);
-        if (resolvedDevice && !deviceExists && devicesRes.value.length > 0) {
+        if (resolvedDevice && devicesRes.value.length > 0 && !deviceExists) {
           resolvedDevice = devicesRes.value[0].device_id;
           setSelectedDeviceId('');
           setActiveDeviceId(resolvedDevice);
-        } else if (!resolvedDevice && devicesRes.value.length > 0) {
+        } else if (resolvedDevice) {
+          setActiveDeviceId(resolvedDevice);
+        } else if (devicesRes.value.length > 0) {
           resolvedDevice = devicesRes.value[0].device_id;
           setActiveDeviceId(resolvedDevice);
         }
+      } else if (resolvedDevice) {
+        setActiveDeviceId(resolvedDevice);
       }
 
       let resolvedPatientId;
@@ -730,7 +746,9 @@ export function useTelemetry() {
       if (
         latestRes.status === 'fulfilled' &&
         latestRes.value &&
-        (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN)
+        (lastPacketReceivedAtRef.current === 0 ||
+          !wsRef.current ||
+          wsRef.current.readyState !== WebSocket.OPEN)
       ) {
         applyTelemetryPayload(latestRes.value, 'snapshot');
       } else if (
@@ -738,6 +756,7 @@ export function useTelemetry() {
         (!latestRes.value || latestRes.status !== 'fulfilled') &&
         lastPacketReceivedAtRef.current === 0
       ) {
+        setDataSource('unavailable');
         setVitals(EMPTY_VITALS);
         setMlAnalysis(null);
         setEcgStream((prev) => ({ samples: [], batchId: prev.batchId + 1 }));
@@ -1131,7 +1150,7 @@ export function useTelemetry() {
     historyPoints,
     deviceId: activeDeviceId,
     selectedDeviceId,
-    onSelectDevice: setSelectedDeviceId,
+    onSelectDevice: handleSelectDevice,
     devices,
     patients,
     activePatient,

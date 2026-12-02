@@ -72,7 +72,7 @@ export function DashboardHeader({
               </div>
             </div>
 
-            {devices.length > 1 && onSelectDevice ? (
+            {devices.length >= 1 && onSelectDevice ? (
               <select
                 className="header-device-select nhs-header-select"
                 aria-label="Select hardware device"
