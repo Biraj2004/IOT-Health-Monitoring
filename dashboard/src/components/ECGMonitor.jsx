@@ -99,9 +99,10 @@ export function ECGMonitor({
   const gainRef = useRef(gainMultiplier);
   const showPeaksRef = useRef(showPeaks);
 
-  // Caliper measurement refs
+  // Caliper measurement & canvas logical size refs
   const caliperHoverRef = useRef(null);
   const caliperAnchorRef = useRef(null);
+  const logicalSizeRef = useRef({ width: 0, height: 0 });
   const gridGeomRef = useRef({ width: 0, height: 0, baselineY: 0, mvScale: 1 });
 
   useEffect(() => {
@@ -202,12 +203,13 @@ export function ECGMonitor({
       const cssHeight = Math.floor(canvas.getBoundingClientRect().height);
       const height = cssHeight > 0 ? cssHeight : 312;
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      logicalSizeRef.current = { width, height };
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
       canvas.style.width = '100%';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const gridWidth = Math.max(10, width - GUTTER_LEFT - GUTTER_RIGHT);
+      const gridWidth = Math.max(10, Math.floor(width - GUTTER_LEFT - GUTTER_RIGHT));
       if (bufferRef.current.length !== gridWidth) {
         bufferRef.current = new Array(gridWidth).fill(null);
         sweepXRef.current = 0;
@@ -310,9 +312,7 @@ export function ECGMonitor({
     };
 
     const render = (currentTime) => {
-      const dpr = window.devicePixelRatio || 1;
-      const width = canvas.width / dpr;
-      const height = canvas.height / dpr;
+      const { width, height } = logicalSizeRef.current;
 
       if (width <= 0 || height <= 0) {
         animationFrameRef.current = requestAnimationFrame(render);
@@ -322,8 +322,8 @@ export function ECGMonitor({
       const dt = Math.min(0.05, Math.max(0.001, (currentTime - lastTime) / 1000));
       lastTime = currentTime;
 
-      const gridWidth = Math.max(10, width - GUTTER_LEFT - GUTTER_RIGHT);
-      const gridHeight = Math.max(10, height - GUTTER_TOP - GUTTER_BOTTOM);
+      const gridWidth = Math.max(10, Math.floor(width - GUTTER_LEFT - GUTTER_RIGHT));
+      const gridHeight = Math.max(10, Math.floor(height - GUTTER_TOP - GUTTER_BOTTOM));
       if (bufferRef.current.length !== gridWidth) {
         bufferRef.current = new Array(gridWidth).fill(null);
         sweepXRef.current = 0;
