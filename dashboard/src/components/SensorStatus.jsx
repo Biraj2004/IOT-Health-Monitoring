@@ -2,11 +2,9 @@ import React from 'react';
 
 /**
  * SensorStatus Component
- * Displays the hardware module connectivity list and active device attribution.
- * Adheres strictly to DESIGN-GUIDE.md:
- * - Module names and text connection state
- * - Clear indicator dot + freshness timestamp
- * - Node metadata (location / firmware) when available
+ * Formal NHS / WHO Hardware & Interface Audit Table:
+ * - Module name, physical hardware bus interface, and live connectivity state
+ * - Sync timestamp and node metadata attribution
  */
 export function SensorStatus({
   sensors,
@@ -16,25 +14,25 @@ export function SensorStatus({
   isStale = false,
 }) {
   const pulseOximeter = sensors?.pulseOximeter || {
-    name: 'Pulse oximeter',
+    name: 'MAX30102 PPG',
     connected: true,
     statusText: 'Connected',
   };
   const temperatureProbe = sensors?.temperatureProbe || {
-    name: 'Temperature probe',
+    name: 'DS18B20 Temp',
     connected: true,
     statusText: 'Connected',
   };
   const ecgModule = sensors?.ecgModule || {
-    name: 'ECG module',
+    name: 'AD8232 ECG',
     connected: true,
     statusText: 'Connected',
   };
 
   const sensorList = [
-    { id: 'pulse-ox', ...pulseOximeter },
-    { id: 'temp-probe', ...temperatureProbe },
-    { id: 'ecg-mod', ...ecgModule },
+    { id: 'ecg-mod', label: 'AD8232 ECG', bus: 'ADC1', ...ecgModule },
+    { id: 'pulse-ox', label: 'MAX30102 PPG', bus: 'I2C 0x57', ...pulseOximeter },
+    { id: 'temp-probe', label: 'DS18B20 Temp', bus: '1-Wire', ...temperatureProbe },
   ];
 
   const metaParts = [deviceId || 'ESP32_001'];
@@ -42,9 +40,9 @@ export function SensorStatus({
   if (deviceMeta?.firmware_version) metaParts.push(`v${deviceMeta.firmware_version}`);
 
   return (
-    <article className="sensor-status-card" aria-label="Hardware Sensor Status">
+    <article className="sensor-status-card" aria-label="Hardware Sensor Audit">
       <div className="sensor-header-row">
-        <h2 className="sensor-card-title">Sensor status</h2>
+        <h2 className="sensor-card-title">Hardware &amp; Bus Audit</h2>
         {lastUpdated && (
           <span className="sensor-last-seen">
             {isStale ? `Stale (${lastUpdated})` : `Sync ${lastUpdated}`}
@@ -52,28 +50,42 @@ export function SensorStatus({
         )}
       </div>
 
-      <div className="sensor-list">
-        {sensorList.map((sensor) => {
-          const isConnected = sensor.connected && !isStale;
-          const statusClass = isStale
-            ? 'status-stale'
-            : isConnected
-            ? 'status-connected'
-            : 'status-disconnected';
-          const stateText = isStale
-            ? 'No recent data'
-            : sensor.statusText || (sensor.connected ? 'Connected' : 'Disconnected');
+      <div className="sensor-table-wrap">
+        <table className="sensor-audit-table">
+          <thead>
+            <tr>
+              <th scope="col">Module</th>
+              <th scope="col">Bus</th>
+              <th scope="col" className="text-right">State</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sensorList.map((sensor) => {
+              const isConnected = sensor.connected && !isStale;
+              const statusClass = isStale
+                ? 'status-stale'
+                : isConnected
+                ? 'status-connected'
+                : 'status-disconnected';
+              const stateText = isStale
+                ? 'No data'
+                : sensor.statusText || (sensor.connected ? 'Connected' : 'Disconnected');
 
-          return (
-            <div key={sensor.id} className="sensor-item">
-              <span className="sensor-name">{sensor.name}</span>
-              <div className={`sensor-state ${statusClass}`}>
-                <span className="sensor-dot" aria-hidden="true" />
-                <span className="sensor-state-text">{stateText}</span>
-              </div>
-            </div>
-          );
-        })}
+              return (
+                <tr key={sensor.id}>
+                  <td className="sensor-name-cell">{sensor.label}</td>
+                  <td className="sensor-bus-cell">{sensor.bus}</td>
+                  <td className="sensor-state-cell">
+                    <div className={`sensor-state ${statusClass}`}>
+                      <span className="sensor-dot" aria-hidden="true" />
+                      <span className="sensor-state-text">{stateText}</span>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       <div className="sensor-card-footer">

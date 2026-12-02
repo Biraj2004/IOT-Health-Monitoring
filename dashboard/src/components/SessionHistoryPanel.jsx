@@ -258,7 +258,7 @@ export function SessionHistoryPanel({
                 {/* Data Line */}
                 <polyline
                   fill="none"
-                  stroke="var(--color-accent)"
+                  stroke="var(--color-nhs-blue)"
                   strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"

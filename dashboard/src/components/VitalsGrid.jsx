@@ -8,7 +8,7 @@ import { DEFAULT_THRESHOLDS } from '../hooks/useTelemetry';
  * - Heart rate (bpm)
  * - Oxygen Saturation SpO₂ (%)
  * - Body temperature (°C)
- * Thresholds match backend AlertService configuration.
+ * Reference ranges & status states match backend AlertService thresholds.
  */
 export function VitalsGrid({
   vitals,
@@ -104,7 +104,7 @@ export function VitalsGrid({
         label="Heart rate"
         value={heartRate}
         unit="bpm"
-        unitHint="bpm"
+        refRange={`Ref: ${cfg.hr_low}–${cfg.hr_high} bpm`}
         statusText={hrStatusText}
         statusType={hrStatusType}
         sparklineValues={hrSeries}
@@ -115,7 +115,7 @@ export function VitalsGrid({
         label="SpO₂"
         value={spo2}
         unit="%"
-        unitHint="%"
+        refRange={`Ref: ≥ ${cfg.spo2_warning}%`}
         statusText={spo2StatusText}
         statusType={spo2StatusType}
         sparklineValues={spo2Series}
@@ -126,7 +126,7 @@ export function VitalsGrid({
         label="Body temperature"
         value={temperature}
         unit="°C"
-        unitHint="°C"
+        refRange={`Ref: ${cfg.temp_low}–${cfg.temp_high} °C`}
         statusText={tempStatusText}
         statusType={tempStatusType}
         sparklineValues={tempSeries}
