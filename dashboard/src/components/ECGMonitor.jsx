@@ -5,19 +5,22 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   DownloadIcon,
+  ChevronDownIcon,
 } from './Icons';
 
-const SWEEP_OPTIONS = [
+const TIME_WINDOW_OPTIONS = [
+  { seconds: 2, mmPerSec: '100 mm/s', label: '2s' },
   { seconds: 4, mmPerSec: '50 mm/s', label: '4s' },
+  { seconds: 6, mmPerSec: '33.3 mm/s', label: '6s' },
   { seconds: 8, mmPerSec: '25 mm/s', label: '8s' },
-  { seconds: 12, mmPerSec: '12.5 mm/s', label: '12s' },
+  { seconds: 10, mmPerSec: '20 mm/s', label: '10s' },
+  { seconds: 12, mmPerSec: '16.7 mm/s', label: '12s' },
+  { seconds: 16, mmPerSec: '12.5 mm/s', label: '16s' },
+  { seconds: 20, mmPerSec: '10 mm/s', label: '20s' },
 ];
 
-const GAIN_OPTIONS = [
-  { gain: 0.5, mmPerMv: '5 mm/mV', label: '0.5x', ticks: [3.0, 2.0, 1.0, 0, -1.0, -2.0, -3.0] },
-  { gain: 1, mmPerMv: '10 mm/mV', label: '1x', ticks: [1.5, 1.0, 0.5, 0, -0.5, -1.0, -1.5] },
-  { gain: 2, mmPerMv: '20 mm/mV', label: '2x', ticks: [0.75, 0.5, 0.25, 0, -0.25, -0.5, -0.75] },
-];
+const Y_TICKS_MV = [1.5, 1.0, 0.5, 0, -0.5, -1.0, -1.5];
+const HALF_SPAN_MV = 1.65;
 
 const GUTTER_LEFT = 44;
 const GUTTER_RIGHT = 12;
@@ -30,8 +33,8 @@ const GUTTER_BOTTOM = 22;
  * - True 100 Hz sample pacing with fractional sweep accumulation
  * - Explicit missing-sample gaps (no synthetic bridging)
  * - Freeze / Resume visual display without halting telemetry acquisition
- * - Calibrated Sweep Speed (4s/8s/12s) & Gain (0.5x/1x/2x) controls
- * - Interactive Hover / Drag Caliper (Time, Voltage, Δt / BPM)
+ * - Compact scrollable Time Window drawer (2s - 20s) with fixed 10 mm/mV calibration
+ * - Interactive Hover / Pin Caliper (Time, Voltage, Δt / BPM)
  * - Optional R-Peak overlay, PNG strip snapshot export, and Fullscreen expand
  */
 export function ECGMonitor({
@@ -52,7 +55,7 @@ export function ECGMonitor({
   const [internalPaused, setInternalPaused] = useState(false);
   const [internalExpanded, setInternalExpanded] = useState(false);
   const [sweepSeconds, setSweepSeconds] = useState(8);
-  const [gainMultiplier, setGainMultiplier] = useState(1);
+  const [windowDrawerOpen, setWindowDrawerOpen] = useState(false);
   const [showPeaks, setShowPeaks] = useState(false);
   const [caliperInfo, setCaliperInfo] = useState(null);
 
@@ -78,6 +81,7 @@ export function ECGMonitor({
 
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
+  const windowPickerRef = useRef(null);
   const animationFrameRef = useRef(null);
 
   // Sweep & sample queue references
@@ -96,7 +100,6 @@ export function ECGMonitor({
   const sampleRateRef = useRef(sampleRateHz);
   const isPausedRef = useRef(isPaused);
   const sweepSecondsRef = useRef(sweepSeconds);
-  const gainRef = useRef(gainMultiplier);
   const showPeaksRef = useRef(showPeaks);
 
   // Caliper measurement & canvas logical size refs
@@ -118,7 +121,8 @@ export function ECGMonitor({
   }, [dataSource]);
 
   useEffect(() => {
-    sampleRateRef.current = typeof sampleRateHz === 'number' && sampleRateHz > 0 ? sampleRateHz : 100;
+    sampleRateRef.current =
+      typeof sampleRateHz === 'number' && sampleRateHz > 0 ? sampleRateHz : 100;
   }, [sampleRateHz]);
 
   useEffect(() => {
@@ -130,12 +134,31 @@ export function ECGMonitor({
   }, [sweepSeconds]);
 
   useEffect(() => {
-    gainRef.current = gainMultiplier;
-  }, [gainMultiplier]);
-
-  useEffect(() => {
     showPeaksRef.current = showPeaks;
   }, [showPeaks]);
+
+  // Close small time-window scroll drawer on outside click or Escape
+  useEffect(() => {
+    if (!windowDrawerOpen) return undefined;
+
+    const handleOutside = (e) => {
+      if (windowPickerRef.current && !windowPickerRef.current.contains(e.target)) {
+        setWindowDrawerOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setWindowDrawerOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [windowDrawerOpen]);
 
   useEffect(() => {
     if (!Array.isArray(ecgSamples) || ecgSamples.length === 0) {
@@ -273,8 +296,8 @@ export function ECGMonitor({
     };
 
     const drawDetectedPeaks = (gridWidth, curSweepX, eraseGap, baselineY, mvScale, activeSweepSec) => {
-      const minSpacingPx = Math.max(12, Math.round(0.32 * (gridWidth / activeSweepSec)));
-      const minThresholdMv = 0.35 / Math.max(0.5, gainRef.current);
+      const minSpacingPx = Math.max(10, Math.round(0.32 * (gridWidth / activeSweepSec)));
+      const minThresholdMv = 0.35;
       const peaks = [];
 
       for (let x = 3; x < gridWidth - 3; x += 1) {
@@ -330,13 +353,10 @@ export function ECGMonitor({
       }
 
       const activeSweepSec = sweepSecondsRef.current;
-      const activeGain = gainRef.current;
-      const halfSpanMv = 1.65 / activeGain;
       const baselineY = GUTTER_TOP + gridHeight / 2;
-      const mvScale = gridHeight / (2 * halfSpanMv);
+      const mvScale = gridHeight / (2 * HALF_SPAN_MV);
       gridGeomRef.current = { width: gridWidth, height: gridHeight, baselineY, mvScale };
 
-      // Advance sweep & ingest queue only when display is active (not frozen)
       if (!isPausedRef.current) {
         const hr = heartRateRef.current || 72;
         const bps = hr / 60;
@@ -403,7 +423,6 @@ export function ECGMonitor({
                 lastSampleRef.current *= 0.72;
                 bufferRef.current[col] = lastSampleRef.current;
               } else {
-                // Honest gap for missing telemetry per DESIGN-GUIDE.md Section 6
                 bufferRef.current[col] = null;
               }
             }
@@ -495,15 +514,13 @@ export function ECGMonitor({
       ctx.strokeStyle = '#E6D4D4';
       ctx.strokeRect(GUTTER_LEFT, GUTTER_TOP, gridWidth, gridHeight);
 
-      // 4. Y-axis Scale Labels & Ticks
-      ctx.font = '500 10px Inter, sans-serif';
+      // 4. Y-axis Scale Labels & Ticks (10 mm/mV standard)
+      ctx.font = '500 10px "Public Sans", Inter, sans-serif';
       ctx.fillStyle = '#778294';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
 
-      const activeGainOption =
-        GAIN_OPTIONS.find((opt) => opt.gain === activeGain) || GAIN_OPTIONS[1];
-      activeGainOption.ticks.forEach((mv) => {
+      Y_TICKS_MV.forEach((mv) => {
         const yPos = baselineY - mv * mvScale;
         if (yPos >= GUTTER_TOP + 2 && yPos <= GUTTER_TOP + gridHeight - 2) {
           ctx.fillText(String(mv), GUTTER_LEFT - 6, yPos);
@@ -674,10 +691,9 @@ export function ECGMonitor({
     ? 'latency-elevated'
     : 'latency-normal';
 
-  const activeSweepMeta =
-    SWEEP_OPTIONS.find((opt) => opt.seconds === sweepSeconds) || SWEEP_OPTIONS[1];
-  const activeGainMeta =
-    GAIN_OPTIONS.find((opt) => opt.gain === gainMultiplier) || GAIN_OPTIONS[1];
+  const activeWindowMeta =
+    TIME_WINDOW_OPTIONS.find((opt) => opt.seconds === sweepSeconds) ||
+    TIME_WINDOW_OPTIONS[3];
 
   return (
     <article
@@ -696,38 +712,51 @@ export function ECGMonitor({
         </div>
 
         <div className="ecg-controls-bar" role="toolbar" aria-label="ECG display controls">
-          <div className="ecg-segmented-group" role="group" aria-label="Sweep time window">
-            {SWEEP_OPTIONS.map((opt) => (
-              <button
-                key={opt.seconds}
-                type="button"
-                className={`ecg-seg-btn ${sweepSeconds === opt.seconds ? 'seg-active' : ''}`}
-                onClick={() => {
-                  caliperAnchorRef.current = null;
-                  setCaliperInfo(null);
-                  setSweepSeconds(opt.seconds);
-                }}
-                aria-pressed={sweepSeconds === opt.seconds}
-                title={`Time window ${opt.label} (${opt.mmPerSec})`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <div className="ecg-window-picker" ref={windowPickerRef}>
+            <button
+              type="button"
+              className={`action-btn action-btn-quiet ecg-ctrl-btn ecg-window-trigger ${windowDrawerOpen ? 'ctrl-active' : ''}`}
+              onClick={() => setWindowDrawerOpen((open) => !open)}
+              aria-haspopup="listbox"
+              aria-expanded={windowDrawerOpen}
+              title="Select ECG time window"
+            >
+              <span>Window: {activeWindowMeta.label}</span>
+              <ChevronDownIcon
+                size={13}
+                className={`history-chevron ${windowDrawerOpen ? 'chevron-open' : ''}`}
+              />
+            </button>
 
-          <div className="ecg-segmented-group" role="group" aria-label="Vertical gain">
-            {GAIN_OPTIONS.map((opt) => (
-              <button
-                key={opt.gain}
-                type="button"
-                className={`ecg-seg-btn ${gainMultiplier === opt.gain ? 'seg-active' : ''}`}
-                onClick={() => setGainMultiplier(opt.gain)}
-                aria-pressed={gainMultiplier === opt.gain}
-                title={`Gain ${opt.label} (${opt.mmPerMv})`}
+            {windowDrawerOpen && (
+              <div
+                className="ecg-window-drawer"
+                role="listbox"
+                aria-label="ECG time window options"
               >
-                {opt.label}
-              </button>
-            ))}
+                {TIME_WINDOW_OPTIONS.map((opt) => {
+                  const isSelected = sweepSeconds === opt.seconds;
+                  return (
+                    <button
+                      key={opt.seconds}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`ecg-window-option ${isSelected ? 'option-active' : ''}`}
+                      onClick={() => {
+                        caliperAnchorRef.current = null;
+                        setCaliperInfo(null);
+                        setSweepSeconds(opt.seconds);
+                        setWindowDrawerOpen(false);
+                      }}
+                    >
+                      <span className="window-opt-sec">{opt.label}</span>
+                      <span className="window-opt-speed">{opt.mmPerSec}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <button
@@ -806,7 +835,7 @@ export function ECGMonitor({
 
       <div className="ecg-card-footer">
         <span className="ecg-calibration">
-          {activeSweepMeta.mmPerSec} · {activeGainMeta.mmPerMv} ·{' '}
+          {activeWindowMeta.mmPerSec} · 10 mm/mV ·{' '}
           {isLive ? `${sampleRateHz} Hz` : `${sweepSeconds}s window`}
         </span>
         <div className="ecg-footer-meta">

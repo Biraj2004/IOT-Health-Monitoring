@@ -1,17 +1,11 @@
 import React from 'react';
-import {
-  FileTextIcon,
-  ExternalLinkIcon,
-  Volume2Icon,
-  VolumeXIcon,
-} from './Icons';
+import { FileTextIcon, ExternalLinkIcon } from './Icons';
 
 /**
  * DashboardHeader Component
  * Clinical instrument header per DESIGN-GUIDE.md:
  * - Brand: VITAL / MONITOR
  * - Device selector / active node pill
- * - Opt-in critical alert audio toggle (muted by default)
  * - Workflow report button, connection/freshness state, last update time
  */
 export function DashboardHeader({
@@ -23,8 +17,6 @@ export function DashboardHeader({
   devices = [],
   selectedDeviceId = '',
   onSelectDevice,
-  audioEnabled = false,
-  onToggleAudio,
 }) {
   const isConnected = connectionStatus === 'connected';
   const isReconnecting = connectionStatus === 'reconnecting';
@@ -77,24 +69,6 @@ export function DashboardHeader({
       </div>
 
       <div className="header-meta">
-        {onToggleAudio && (
-          <button
-            type="button"
-            className={`action-btn action-btn-quiet header-audio-btn ${audioEnabled ? 'ctrl-active' : ''}`}
-            onClick={onToggleAudio}
-            aria-pressed={audioEnabled}
-            title={
-              audioEnabled
-                ? 'Mute audible critical vital alerts'
-                : 'Enable audible chime for critical alerts (off by default)'
-            }
-            aria-label={audioEnabled ? 'Mute critical alert sound' : 'Unmute critical alert sound'}
-          >
-            {audioEnabled ? <Volume2Icon size={14} /> : <VolumeXIcon size={14} />}
-            <span>{audioEnabled ? 'Audio on' : 'Muted'}</span>
-          </button>
-        )}
-
         <a
           href="/workflow-report.pdf"
           target="_blank"

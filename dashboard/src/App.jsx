@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { DashboardHeader } from './components/DashboardHeader';
 import { VitalsGrid } from './components/VitalsGrid';
 import { ECGMonitor } from './components/ECGMonitor';
@@ -9,35 +9,6 @@ import { SessionHistoryPanel } from './components/SessionHistoryPanel';
 import { ErrorPage } from './components/ErrorPage';
 import { useTelemetry } from './hooks/useTelemetry';
 import './App.css';
-
-function playClinicalChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    [880, 660].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.14 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.13);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.14);
-      osc.stop(now + idx * 0.14 + 0.14);
-    });
-
-    setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 500);
-  } catch {
-    // Audio playback blocked or unsupported
-  }
-}
 
 /**
  * App Component
@@ -53,9 +24,6 @@ export function App() {
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
   const [ecgPaused, setEcgPaused] = useState(false);
   const [ecgExpanded, setEcgExpanded] = useState(false);
-  const [audioEnabled, setAudioEnabled] = useState(false);
-  const lastAlertSoundAtRef = useRef(0);
-  const lastPlayedEventIdRef = useRef(null);
 
   // Synchronize route on browser back/forward and pushState
   useEffect(() => {
@@ -116,22 +84,6 @@ export function App() {
     clearEvents,
   } = useTelemetry();
 
-  // Opt-in audible alert chime for critical alerts (off by default)
-  useEffect(() => {
-    if (!audioEnabled || eventLogs.length === 0) return;
-    const latest = eventLogs[0];
-    if (!latest || latest.id === lastPlayedEventIdRef.current) return;
-    const sev = (latest.severity || '').toLowerCase();
-    if (sev === 'critical' || sev === 'alert') {
-      const now = Date.now();
-      if (now - lastAlertSoundAtRef.current >= 8000) {
-        lastAlertSoundAtRef.current = now;
-        lastPlayedEventIdRef.current = latest.id;
-        playClinicalChime();
-      }
-    }
-  }, [audioEnabled, eventLogs]);
-
   const activeDeviceMeta = useMemo(
     () => devices.find((d) => d.device_id === deviceId) || null,
     [devices, deviceId]
@@ -187,8 +139,6 @@ export function App() {
           devices={devices}
           selectedDeviceId={selectedDeviceId}
           onSelectDevice={onSelectDevice}
-          audioEnabled={audioEnabled}
-          onToggleAudio={() => setAudioEnabled((a) => !a)}
         />
 
         {/* 2. Overview Heading */}

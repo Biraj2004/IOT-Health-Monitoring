@@ -54,9 +54,9 @@
   --content-max: 1220px;
   --page-gutter: 24px;
 
-  /* Typography Stack */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, Menlo, monospace;
+  /* Typography Stack - Formal institutional typography & tabular lining numerals */
+  --font-sans: 'Public Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'Public Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
 /* Modern CSS Reset */
@@ -89,13 +89,20 @@ img, svg, canvas, video {
   max-width: 100%;
 }
 
-/* Accessibility & Tabular Numerals */
+/* Accessibility & Formal Tabular Lining Numerals */
 .vital-number,
 .update-timestamp,
 .ecg-calibration,
-.vital-unit-hint {
-  font-feature-settings: 'tnum' 1;
-  font-variant-numeric: tabular-nums;
+.vital-unit-hint,
+.ml-score-number,
+.rhythm-value,
+.feature-val,
+.ecg-latency-value,
+.event-timestamp,
+.history-stats-row {
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Reduced Motion Support */
