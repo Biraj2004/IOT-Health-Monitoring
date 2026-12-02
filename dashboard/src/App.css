@@ -1644,5 +1644,366 @@
   }
 }
 
+/* ------------------------------------------------------------------------------
+   8. Pro Clinical Controls, Vital Sparklines, Session History & Accessibility
+   ------------------------------------------------------------------------------ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ctrl-active {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* Vital Card Sparkline & Range Row */
+.vital-value-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vital-value-row .vital-value-group {
+  margin-bottom: 0;
+}
+
+.vital-sparkline {
+  width: 96px;
+  height: 24px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.vital-card-footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.vital-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vital-range-summary {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-feature-settings: 'tnum' 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ECG Workstation Header, Controls & Caliper */
+.ecg-card-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.ecg-title-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.live-pill-frozen {
+  background-color: #edf1f5;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.ecg-frozen-note {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.ecg-controls-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ecg-segmented-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: #f7f9fa;
+  overflow: hidden;
+}
+
+.ecg-seg-btn {
+  border: none;
+  background: transparent;
+  padding: 0 8px;
+  height: 26px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.ecg-seg-btn + .ecg-seg-btn {
+  border-left: 1px solid var(--color-border);
+}
+
+.ecg-seg-btn:hover {
+  background-color: #edf1f5;
+  color: var(--color-text);
+}
+
+.ecg-seg-btn.seg-active {
+  background-color: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.ecg-seg-btn:focus-visible,
+.history-collapse-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ecg-ctrl-btn {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.ecg-canvas-interactive {
+  cursor: crosshair;
+}
+
+.ecg-caliper-readout {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background-color: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text);
+  font-feature-settings: 'tnum' 1;
+  pointer-events: none;
+}
+
+.caliper-delta {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.caliper-hint {
+  color: var(--color-text-muted);
+}
+
+.monitor-grid-expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ecg-card-expanded .ecg-canvas {
+  height: clamp(340px, 52vh, 460px);
+}
+
+/* Sensor Status Enhanced Header & Stale State */
+.sensor-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sensor-header-row .sensor-card-title {
+  margin-bottom: 0;
+}
+
+.sensor-last-seen {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-feature-settings: 'tnum' 1;
+}
+
+.status-stale .sensor-dot {
+  background-color: var(--color-warning);
+}
+
+.status-stale .sensor-state-text {
+  color: var(--color-warning);
+}
+
+/* Session Trend History Card */
+.history-panel-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+.history-collapse-btn:hover {
+  background-color: #f4f6f8;
+}
+
+.history-chevron {
+  color: var(--color-text-secondary);
+  transition: transform 0.15s ease;
+}
+
+.history-chevron.chevron-open {
+  transform: rotate(180deg);
+}
+
+.history-panel-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.history-count-meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.history-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.history-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-stats-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum' 1;
+}
+
+.history-stats-row strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.history-chart-wrap {
+  width: 100%;
+  background-color: #fcfdfe;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  padding: 8px 10px;
+}
+
+.history-chart-svg {
+  display: block;
+  width: 100%;
+  height: 160px;
+}
+
+.history-axis-text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--color-text-muted);
+}
+
+.history-empty-state {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* Prototype Disclaimer Footer */
+.dashboard-disclaimer-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 6px 2px 2px;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.disclaimer-shortcuts {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+@media (max-width: 767px) {
+  .ecg-controls-bar {
+    width: 100%;
+  }
+
+  .ecg-caliper-readout {
+    position: static;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  .history-panel-card {
+    padding: 14px 16px;
+  }
+
+  .disclaimer-shortcuts {
+    display: none;
+  }
+}
+
 
 

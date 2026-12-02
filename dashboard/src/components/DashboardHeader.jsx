@@ -1,28 +1,38 @@
 import React from 'react';
-import { FileTextIcon, ExternalLinkIcon } from './Icons';
+import {
+  FileTextIcon,
+  ExternalLinkIcon,
+  Volume2Icon,
+  VolumeXIcon,
+} from './Icons';
 
 /**
  * DashboardHeader Component
  * Clinical instrument header per DESIGN-GUIDE.md:
  * - Brand: VITAL / MONITOR
- * - Right side: Workflow report button, hardware connection state, last update time
- * - Report button hidden on mobile (≤767px)
- * - Completely responsive with zero horizontal overflow
+ * - Device selector / active node pill
+ * - Opt-in critical alert audio toggle (muted by default)
+ * - Workflow report button, connection/freshness state, last update time
  */
 export function DashboardHeader({
   connectionStatus = 'connected',
   dataSource = 'live',
+  isStale = false,
   lastUpdated,
   deviceId,
   devices = [],
   selectedDeviceId = '',
   onSelectDevice,
+  audioEnabled = false,
+  onToggleAudio,
 }) {
   const isConnected = connectionStatus === 'connected';
   const isReconnecting = connectionStatus === 'reconnecting';
   const isDemo = !isConnected && dataSource === 'demo';
 
-  const connectionLabel = isConnected
+  const connectionLabel = isStale
+    ? 'SIGNAL STALE'
+    : isConnected
     ? 'DEVICE CONNECTED'
     : isDemo
     ? 'DEMO MODE'
@@ -30,7 +40,11 @@ export function DashboardHeader({
     ? 'RECONNECTING'
     : 'DEVICE DISCONNECTED';
 
-  const badgeStatusClass = isDemo ? 'reconnecting' : connectionStatus;
+  const badgeStatusClass = isStale
+    ? 'reconnecting'
+    : isDemo
+    ? 'reconnecting'
+    : connectionStatus;
 
   return (
     <header className="dashboard-header" role="banner">
@@ -63,6 +77,24 @@ export function DashboardHeader({
       </div>
 
       <div className="header-meta">
+        {onToggleAudio && (
+          <button
+            type="button"
+            className={`action-btn action-btn-quiet header-audio-btn ${audioEnabled ? 'ctrl-active' : ''}`}
+            onClick={onToggleAudio}
+            aria-pressed={audioEnabled}
+            title={
+              audioEnabled
+                ? 'Mute audible critical vital alerts'
+                : 'Enable audible chime for critical alerts (off by default)'
+            }
+            aria-label={audioEnabled ? 'Mute critical alert sound' : 'Unmute critical alert sound'}
+          >
+            {audioEnabled ? <Volume2Icon size={14} /> : <VolumeXIcon size={14} />}
+            <span>{audioEnabled ? 'Audio on' : 'Muted'}</span>
+          </button>
+        )}
+
         <a
           href="/workflow-report.pdf"
           target="_blank"
