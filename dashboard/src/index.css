@@ -12,33 +12,37 @@
 :root {
   color-scheme: light;
 
-  /* Surface & Canvas Tokens */
-  --color-page: #f3f5f6;
+  /* Surface & Canvas Tokens — NHS / WHO Clinical Standard */
+  --color-page: #f0f4f5;
   --color-surface: #ffffff;
-  --color-text: #172235;
-  --color-text-secondary: #586579;
-  --color-text-muted: #778294;
-  --color-border: #d8dee5;
-  --color-border-subtle: #edf1f5;
+  --color-text: #212b32;
+  --color-text-secondary: #4c6272;
+  --color-text-muted: #5c6f7e;
+  --color-border: #aeb7bd;
+  --color-border-subtle: #d8dde0;
+
+  /* Institutional Header Tokens */
+  --color-nhs-dark: #003087;
+  --color-nhs-blue: #005eb8;
 
   /* Medical ECG Millimeter Grid Tokens */
-  --color-grid-minor: #f0e6e6;
-  --color-grid-major: #e6d4d4;
+  --color-grid-minor: #f1e6e6;
+  --color-grid-major: #e6d2d2;
 
   /* Semantic Status Tokens */
-  --color-accent: #008f72;
-  --color-accent-soft: #e2f4ef;
-  --color-ecg: #e52b2b;
-  --color-warning: #a86400;
-  --color-warning-soft: #fef7ed;
-  --color-danger: #b42318;
-  --color-danger-soft: #fef2f2;
-  --color-focus: #245ddb;
+  --color-accent: #007f3b;
+  --color-accent-soft: #e6f4ec;
+  --color-ecg: #da291c;
+  --color-warning: #9a5b00;
+  --color-warning-soft: #fff7e6;
+  --color-danger: #da291c;
+  --color-danger-soft: #fceae8;
+  --color-focus: #005eb8;
 
-  /* Geometry & Radius Tokens */
-  --radius-card: 8px;
-  --radius-control: 6px;
-  --radius-pill: 9999px;
+  /* Geometry & Radius Tokens — Crisp institutional corners */
+  --radius-card: 2px;
+  --radius-control: 2px;
+  --radius-pill: 2px;
 
   /* Spacing Scale - Calibrated for high-density medical telemetry */
   --space-1: 3px;
