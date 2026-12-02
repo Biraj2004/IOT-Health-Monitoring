@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   buildWebSocketUrl,
   fetchAlerts,
   fetchBackendHealth,
   fetchDevices,
   fetchLatestReading,
+  fetchPatients,
   fetchReadingHistory,
 } from '../services/api';
 
@@ -146,6 +147,7 @@ function toHistoryPoint(record, formatTime) {
     timestamp: formatTime(record.timestamp || undefined),
     rawTimestamp: record.timestamp || new Date().toISOString(),
     deviceId: record.device_id || 'ESP32_001',
+    patientId: record.patient_id || null,
     heartRate:
       (pulseConnected || ecgConnected) && typeof record.heart_rate === 'number'
         ? Math.round(record.heart_rate)
@@ -202,6 +204,9 @@ export function useTelemetry() {
     INITIAL_DEVICE_FILTER || 'ESP32_001'
   );
   const [devices, setDevices] = useState([]);
+  const [patients, setPatients] = useState([]);
+  const [registryRevision, setRegistryRevision] = useState(0);
+  const [livePatientTag, setLivePatientTag] = useState(null);
 
   const formatTime = useCallback((value) => {
     const dateObj =
@@ -246,6 +251,12 @@ export function useTelemetry() {
   const recentHistoryRef = useRef([]);
   const lastAlertTimeRef = useRef({});
   const periodicLogCounterRef = useRef(0);
+  const lastPatientIdByDeviceRef = useRef({});
+
+  const refreshRegistry = useCallback(() => {
+    setLivePatientTag(null);
+    setRegistryRevision((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     selectedDeviceRef.current = selectedDeviceId;
@@ -339,6 +350,29 @@ export function useTelemetry() {
       }
 
       setActiveDeviceId(payloadDeviceId);
+
+      const incomingPatientId = data.patient_id || null;
+      const incomingPatientName = data.patient_name || null;
+      const incomingSessionId = data.session_id || null;
+
+      if (source === 'live') {
+        setLivePatientTag({
+          deviceId: payloadDeviceId,
+          patientId: incomingPatientId,
+          patientName: incomingPatientName,
+          sessionId: incomingSessionId,
+        });
+
+        const prevPid = lastPatientIdByDeviceRef.current[payloadDeviceId];
+        if (prevPid !== undefined && prevPid !== incomingPatientId) {
+          seenAlertKeysRef.current.clear();
+          setHistoryPoints([]);
+          setEventLogs([]);
+          refreshRegistry();
+        }
+        lastPatientIdByDeviceRef.current[payloadDeviceId] = incomingPatientId;
+      }
+
       const isDeviceOffline = data.device_status === 'offline';
 
       if (source === 'live') {
@@ -511,34 +545,58 @@ export function useTelemetry() {
 
       setLastUpdated(formatTime(payloadTimestamp || undefined));
     },
-    [appendEvents, formatTime, registerSeenDevice]
+    [appendEvents, formatTime, refreshRegistry, registerSeenDevice]
   );
 
-  // Initial & device-change REST bootstrap hydration
+  const activePatient = useMemo(() => {
+    const matchedFromRoster = patients.find(
+      (p) => p.status === 'active' && p.device_id === activeDeviceId
+    );
+    if (matchedFromRoster) {
+      return matchedFromRoster;
+    }
+
+    const matchedDevice = devices.find((d) => d.device_id === activeDeviceId);
+    const patientId =
+      matchedDevice?.patient_id ||
+      (livePatientTag?.deviceId === activeDeviceId ? livePatientTag.patientId : null);
+    if (!patientId) {
+      return null;
+    }
+    const existingById = patients.find((p) => p.patient_id === patientId);
+    if (existingById) {
+      return existingById.status === 'active' ? existingById : null;
+    }
+    return {
+      patient_id: patientId,
+      name:
+        matchedDevice?.patient_name ||
+        (livePatientTag?.deviceId === activeDeviceId ? livePatientTag.patientName : null) ||
+        patientId,
+      age: null,
+      ward: matchedDevice?.location || null,
+      bed: null,
+      device_id: activeDeviceId,
+      active_session_id:
+        matchedDevice?.active_session_id ||
+        (livePatientTag?.deviceId === activeDeviceId ? livePatientTag.sessionId : null),
+      status: 'active',
+    };
+  }, [activeDeviceId, devices, livePatientTag, patients]);
+
+  const activePatientId = activePatient?.patient_id || undefined;
+
+  // Initial & device/patient-change REST bootstrap hydration
   useEffect(() => {
     const controller = new AbortController();
     const deviceFilter = selectedDeviceId || undefined;
 
     async function hydrateFromBackend() {
-      const [healthRes, devicesRes, latestRes, alertsRes, historyRes] =
-        await Promise.allSettled([
-          fetchBackendHealth({ signal: controller.signal }),
-          fetchDevices({ signal: controller.signal }),
-          fetchLatestReading({
-            deviceId: deviceFilter,
-            signal: controller.signal,
-          }),
-          fetchAlerts({
-            limit: MAX_EVENTS,
-            deviceId: deviceFilter,
-            signal: controller.signal,
-          }),
-          fetchReadingHistory({
-            limit: 120,
-            deviceId: deviceFilter,
-            signal: controller.signal,
-          }),
-        ]);
+      const [healthRes, devicesRes, patientsRes] = await Promise.allSettled([
+        fetchBackendHealth({ signal: controller.signal }),
+        fetchDevices({ signal: controller.signal }),
+        fetchPatients({ status: 'all', signal: controller.signal }),
+      ]);
 
       if (controller.signal.aborted) return;
 
@@ -554,12 +612,65 @@ export function useTelemetry() {
         }
       }
 
+      let resolvedDevice = deviceFilter;
+      let resolvedDevicesList = [];
       if (devicesRes.status === 'fulfilled' && Array.isArray(devicesRes.value)) {
+        resolvedDevicesList = devicesRes.value;
         setDevices(devicesRes.value);
-        if (!deviceFilter && devicesRes.value.length > 0) {
-          setActiveDeviceId(devicesRes.value[0].device_id);
+        const deviceExists =
+          resolvedDevice &&
+          devicesRes.value.some((d) => d.device_id === resolvedDevice);
+        if (resolvedDevice && !deviceExists && devicesRes.value.length > 0) {
+          resolvedDevice = devicesRes.value[0].device_id;
+          setSelectedDeviceId('');
+          setActiveDeviceId(resolvedDevice);
+        } else if (!resolvedDevice && devicesRes.value.length > 0) {
+          resolvedDevice = devicesRes.value[0].device_id;
+          setActiveDeviceId(resolvedDevice);
         }
       }
+
+      let resolvedPatientId;
+      let resolvedPatientsList = [];
+      if (patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value)) {
+        resolvedPatientsList = patientsRes.value;
+        setPatients(patientsRes.value);
+      }
+
+      const targetDevice = resolvedDevice || activeDeviceRef.current || 'ESP32_001';
+      const boundPatient = resolvedPatientsList.find(
+        (p) => p.status === 'active' && p.device_id === targetDevice
+      );
+      if (boundPatient) {
+        resolvedPatientId = boundPatient.patient_id;
+      } else {
+        const boundDev = resolvedDevicesList.find((d) => d.device_id === targetDevice);
+        if (boundDev?.patient_id) {
+          resolvedPatientId = boundDev.patient_id;
+        }
+      }
+
+      const [latestRes, alertsRes, historyRes] = await Promise.allSettled([
+        fetchLatestReading({
+          deviceId: resolvedPatientId ? undefined : deviceFilter,
+          patientId: resolvedPatientId,
+          signal: controller.signal,
+        }),
+        fetchAlerts({
+          limit: MAX_EVENTS,
+          deviceId: resolvedPatientId ? undefined : deviceFilter,
+          patientId: resolvedPatientId,
+          signal: controller.signal,
+        }),
+        fetchReadingHistory({
+          limit: 120,
+          deviceId: resolvedPatientId ? undefined : deviceFilter,
+          patientId: resolvedPatientId,
+          signal: controller.signal,
+        }),
+      ]);
+
+      if (controller.signal.aborted) return;
 
       if (historyRes.status === 'fulfilled' && Array.isArray(historyRes.value?.readings)) {
         const mapped = historyRes.value.readings
@@ -568,14 +679,21 @@ export function useTelemetry() {
           .map((item) => toHistoryPoint(item, formatTime))
           .filter(Boolean);
         setHistoryPoints((prev) =>
-          deviceFilter || prev.length === 0 ? mapped.slice(-MAX_HISTORY_POINTS) : prev
+          deviceFilter || resolvedPatientId || prev.length === 0
+            ? mapped.slice(-MAX_HISTORY_POINTS)
+            : prev
         );
+      } else if (resolvedPatientId) {
+        setHistoryPoints([]);
       }
 
       if (alertsRes.status === 'fulfilled' && alertsRes.value?.alerts) {
+        if (resolvedPatientId || deviceFilter) {
+          seenAlertKeysRef.current.clear();
+        }
         const hydratedAlerts = alertsRes.value.alerts.map((alert, idx) => {
           const rawTs = alert.timestamp || alert.created_at || '';
-          const devId = alert.device_id || deviceFilter || 'ESP32_001';
+          const devId = alert.device_id || deviceFilter || targetDevice;
           const category = alert.category || 'System';
           const message = alert.message || alert.text || '';
           const key = `${devId}|${rawTs}|${category}|${message}`;
@@ -591,7 +709,7 @@ export function useTelemetry() {
           };
         });
         setEventLogs((prev) => {
-          if (deviceFilter) {
+          if (deviceFilter || resolvedPatientId) {
             return hydratedAlerts.slice(0, MAX_EVENTS);
           }
           const hydratedKeys = new Set(
@@ -615,7 +733,11 @@ export function useTelemetry() {
         (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN)
       ) {
         applyTelemetryPayload(latestRes.value, 'snapshot');
-      } else if (deviceFilter && (!latestRes.value || latestRes.status !== 'fulfilled')) {
+      } else if (
+        (deviceFilter || resolvedPatientId) &&
+        (!latestRes.value || latestRes.status !== 'fulfilled') &&
+        lastPacketReceivedAtRef.current === 0
+      ) {
         setVitals(EMPTY_VITALS);
         setMlAnalysis(null);
         setEcgStream((prev) => ({ samples: [], batchId: prev.batchId + 1 }));
@@ -628,7 +750,7 @@ export function useTelemetry() {
     return () => {
       controller.abort();
     };
-  }, [selectedDeviceId, applyTelemetryPayload, formatTime]);
+  }, [selectedDeviceId, activePatientId, registryRevision, applyTelemetryPayload, formatTime]);
 
   // Persistent WebSocket stream with ping/pong keepalive and bounded backoff
   useEffect(() => {
@@ -701,8 +823,9 @@ export function useTelemetry() {
             Promise.allSettled([
               fetchBackendHealth(),
               fetchDevices(),
+              fetchPatients({ status: 'all' }),
               fetchAlerts({ limit: MAX_EVENTS, deviceId: deviceFilter }),
-            ]).then(([healthRes, devicesRes, alertsRes]) => {
+            ]).then(([healthRes, devicesRes, patientsRes, alertsRes]) => {
               if (!isMounted) return;
               if (healthRes.status === 'fulfilled' && healthRes.value) {
                 backendReachableRef.current = true;
@@ -717,6 +840,9 @@ export function useTelemetry() {
               }
               if (devicesRes.status === 'fulfilled' && Array.isArray(devicesRes.value)) {
                 setDevices(devicesRes.value);
+              }
+              if (patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value)) {
+                setPatients(patientsRes.value);
               }
               if (alertsRes.status === 'fulfilled' && alertsRes.value?.alerts) {
                 appendEvents(
@@ -1007,6 +1133,9 @@ export function useTelemetry() {
     selectedDeviceId,
     onSelectDevice: setSelectedDeviceId,
     devices,
+    patients,
+    activePatient,
+    refreshRegistry,
     eventLogs,
     clearEvents,
     addEvent,
