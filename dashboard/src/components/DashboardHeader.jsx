@@ -5,13 +5,13 @@ import { FileTextIcon, ExternalLinkIcon } from './Icons';
  * DashboardHeader Component
  * Clinical instrument header per DESIGN-GUIDE.md:
  * - Brand: VITAL / MONITOR
- * - Right side: Workflow report button, hardware connection state, last update time
- * - Report button hidden on mobile (≤767px)
- * - Completely responsive with zero horizontal overflow
+ * - Device selector / active node pill
+ * - Workflow report button, connection/freshness state, last update time
  */
 export function DashboardHeader({
   connectionStatus = 'connected',
   dataSource = 'live',
+  isStale = false,
   lastUpdated,
   deviceId,
   devices = [],
@@ -22,7 +22,9 @@ export function DashboardHeader({
   const isReconnecting = connectionStatus === 'reconnecting';
   const isDemo = !isConnected && dataSource === 'demo';
 
-  const connectionLabel = isConnected
+  const connectionLabel = isStale
+    ? 'SIGNAL STALE'
+    : isConnected
     ? 'DEVICE CONNECTED'
     : isDemo
     ? 'DEMO MODE'
@@ -30,7 +32,11 @@ export function DashboardHeader({
     ? 'RECONNECTING'
     : 'DEVICE DISCONNECTED';
 
-  const badgeStatusClass = isDemo ? 'reconnecting' : connectionStatus;
+  const badgeStatusClass = isStale
+    ? 'reconnecting'
+    : isDemo
+    ? 'reconnecting'
+    : connectionStatus;
 
   return (
     <header className="dashboard-header" role="banner">

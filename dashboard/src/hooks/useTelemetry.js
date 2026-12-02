@@ -5,6 +5,7 @@ import {
   fetchBackendHealth,
   fetchDevices,
   fetchLatestReading,
+  fetchReadingHistory,
 } from '../services/api';
 
 const IS_DEMO_FALLBACK_ENABLED =
@@ -13,10 +14,20 @@ const INITIAL_DEVICE_FILTER = (import.meta.env.VITE_DEVICE_ID || '').trim();
 const STALE_TIMEOUT_MS =
   Number(import.meta.env.VITE_TELEMETRY_STALE_MS) > 0
     ? Number(import.meta.env.VITE_TELEMETRY_STALE_MS)
-    : 4000;
+    : 6000;
 const MAX_EVENTS = 50;
+const MAX_HISTORY_POINTS = 150;
 const PING_INTERVAL_MS = 10000;
 const RECONNECT_DELAYS_MS = [1000, 2000, 5000];
+
+export const DEFAULT_THRESHOLDS = {
+  hr_low: 60,
+  hr_high: 100,
+  spo2_warning: 95,
+  spo2_critical: 90,
+  temp_low: 35.5,
+  temp_high: 37.5,
+};
 
 const EMPTY_VITALS = {
   heartRate: null,
@@ -118,6 +129,58 @@ function buildMlState(data, prevMl) {
   };
 }
 
+function toHistoryPoint(record, formatTime) {
+  if (!record || typeof record !== 'object') return null;
+  const rawSensors = record.sensors || {};
+  const pulseConnected = Boolean(rawSensors.pulse_oximeter ?? true);
+  const tempConnected = Boolean(rawSensors.temp_probe ?? true);
+  const ecgConnected = Boolean(rawSensors.ecg ?? true);
+  const rawScore =
+    typeof record.anomaly_score === 'number'
+      ? record.anomaly_score
+      : typeof record.prediction?.anomaly_score === 'number'
+      ? record.prediction.anomaly_score
+      : null;
+
+  return {
+    timestamp: formatTime(record.timestamp || undefined),
+    rawTimestamp: record.timestamp || new Date().toISOString(),
+    deviceId: record.device_id || 'ESP32_001',
+    heartRate:
+      (pulseConnected || ecgConnected) && typeof record.heart_rate === 'number'
+        ? Math.round(record.heart_rate)
+        : null,
+    spo2:
+      pulseConnected && typeof record.spo2 === 'number'
+        ? Math.round(record.spo2)
+        : null,
+    temperature:
+      tempConnected && typeof record.temperature === 'number'
+        ? Number(record.temperature.toFixed(1))
+        : null,
+    anomalyScore: normalizeScore(rawScore),
+  };
+}
+
+function mergeThresholds(raw) {
+  if (!raw || typeof raw !== 'object') return DEFAULT_THRESHOLDS;
+  return {
+    hr_low: typeof raw.hr_low === 'number' ? raw.hr_low : DEFAULT_THRESHOLDS.hr_low,
+    hr_high: typeof raw.hr_high === 'number' ? raw.hr_high : DEFAULT_THRESHOLDS.hr_high,
+    spo2_warning:
+      typeof raw.spo2_warning === 'number'
+        ? raw.spo2_warning
+        : DEFAULT_THRESHOLDS.spo2_warning,
+    spo2_critical:
+      typeof raw.spo2_critical === 'number'
+        ? raw.spo2_critical
+        : DEFAULT_THRESHOLDS.spo2_critical,
+    temp_low: typeof raw.temp_low === 'number' ? raw.temp_low : DEFAULT_THRESHOLDS.temp_low,
+    temp_high:
+      typeof raw.temp_high === 'number' ? raw.temp_high : DEFAULT_THRESHOLDS.temp_high,
+  };
+}
+
 /**
  * Custom Hook: useTelemetry
  * Coordinates REST bootstrap hydration, real-time WebSocket streaming,
@@ -160,7 +223,10 @@ export function useTelemetry() {
   );
   const [mlAnalysis, setMlAnalysis] = useState(null);
   const [ecgStream, setEcgStream] = useState({ samples: [], batchId: 0 });
+  const [ecgSampleRateHz, setEcgSampleRateHz] = useState(100);
   const [telemetryLatencyMs, setTelemetryLatencyMs] = useState(null);
+  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
+  const [historyPoints, setHistoryPoints] = useState([]);
   const [eventLogs, setEventLogs] = useState([]);
 
   const wsRef = useRef(null);
@@ -170,6 +236,7 @@ export function useTelemetry() {
   const pingSentPerfRef = useRef(null);
   const wsRttMsRef = useRef(null);
   const lastPacketReceivedAtRef = useRef(0);
+  const lastEcgBatchPerfRef = useRef(0);
   const staleMarkedRef = useRef(false);
   const activeDeviceRef = useRef(activeDeviceId);
   const selectedDeviceRef = useRef(selectedDeviceId);
@@ -382,6 +449,18 @@ export function useTelemetry() {
       } else {
         setMlAnalysis((prev) => buildMlState(data, prev));
         if (Array.isArray(data.ecg_samples) && data.ecg_samples.length > 0) {
+          const nowPerf = performance.now();
+          if (source === 'live' && lastEcgBatchPerfRef.current > 0) {
+            const elapsedSec = (nowPerf - lastEcgBatchPerfRef.current) / 1000;
+            if (elapsedSec >= 0.08 && elapsedSec <= 3.0) {
+              const instantHz = data.ecg_samples.length / elapsedSec;
+              const clampedHz = Math.max(25, Math.min(250, instantHz));
+              setEcgSampleRateHz((prevHz) => Math.round(prevHz * 0.7 + clampedHz * 0.3));
+            }
+          }
+          if (source === 'live') {
+            lastEcgBatchPerfRef.current = nowPerf;
+          }
           setEcgStream((prev) => ({
             samples: data.ecg_samples,
             batchId: prev.batchId + 1,
@@ -393,6 +472,13 @@ export function useTelemetry() {
       const payloadKey = `${payloadDeviceId}|${payloadTimestamp}`;
       const isNewPayload = payloadKey !== lastPayloadKeyRef.current;
       lastPayloadKeyRef.current = payloadKey;
+
+      if (source === 'live' && !isDeviceOffline && isNewPayload) {
+        const nextPoint = toHistoryPoint(data, formatTime);
+        if (nextPoint) {
+          setHistoryPoints((prev) => [...prev, nextPoint].slice(-MAX_HISTORY_POINTS));
+        }
+      }
 
       if (isNewPayload && Array.isArray(data.alerts) && data.alerts.length > 0) {
         appendEvents(
@@ -434,7 +520,7 @@ export function useTelemetry() {
     const deviceFilter = selectedDeviceId || undefined;
 
     async function hydrateFromBackend() {
-      const [healthRes, devicesRes, latestRes, alertsRes] =
+      const [healthRes, devicesRes, latestRes, alertsRes, historyRes] =
         await Promise.allSettled([
           fetchBackendHealth({ signal: controller.signal }),
           fetchDevices({ signal: controller.signal }),
@@ -444,6 +530,11 @@ export function useTelemetry() {
           }),
           fetchAlerts({
             limit: MAX_EVENTS,
+            deviceId: deviceFilter,
+            signal: controller.signal,
+          }),
+          fetchReadingHistory({
+            limit: 120,
             deviceId: deviceFilter,
             signal: controller.signal,
           }),
@@ -458,6 +549,9 @@ export function useTelemetry() {
           database: healthRes.value.database || 'in-memory',
           version: healthRes.value.version || null,
         });
+        if (healthRes.value.thresholds) {
+          setThresholds(mergeThresholds(healthRes.value.thresholds));
+        }
       }
 
       if (devicesRes.status === 'fulfilled' && Array.isArray(devicesRes.value)) {
@@ -465,6 +559,17 @@ export function useTelemetry() {
         if (!deviceFilter && devicesRes.value.length > 0) {
           setActiveDeviceId(devicesRes.value[0].device_id);
         }
+      }
+
+      if (historyRes.status === 'fulfilled' && Array.isArray(historyRes.value?.readings)) {
+        const mapped = historyRes.value.readings
+          .slice()
+          .reverse()
+          .map((item) => toHistoryPoint(item, formatTime))
+          .filter(Boolean);
+        setHistoryPoints((prev) =>
+          deviceFilter || prev.length === 0 ? mapped.slice(-MAX_HISTORY_POINTS) : prev
+        );
       }
 
       if (alertsRes.status === 'fulfilled' && alertsRes.value?.alerts) {
@@ -606,6 +711,9 @@ export function useTelemetry() {
                   database: healthRes.value.database || 'in-memory',
                   version: healthRes.value.version || null,
                 });
+                if (healthRes.value.thresholds) {
+                  setThresholds(mergeThresholds(healthRes.value.thresholds));
+                }
               }
               if (devicesRes.status === 'fulfilled' && Array.isArray(devicesRes.value)) {
                 setDevices(devicesRes.value);
@@ -710,6 +818,7 @@ export function useTelemetry() {
       }
       if (Date.now() - lastPacketReceivedAtRef.current > STALE_TIMEOUT_MS) {
         staleMarkedRef.current = true;
+        lastEcgBatchPerfRef.current = 0;
         setTelemetryLatencyMs(null);
         setDataSource('stale');
         setVitals(EMPTY_VITALS);
@@ -844,6 +953,21 @@ export function useTelemetry() {
 
         checkDemoThresholds(newHr, newSpo2, newTemp);
 
+        setHistoryPoints((prevHist) =>
+          [
+            ...prevHist,
+            {
+              timestamp: formatTime(),
+              rawTimestamp: new Date().toISOString(),
+              deviceId: activeDeviceRef.current || 'ESP32_001',
+              heartRate: newHr,
+              spo2: newSpo2,
+              temperature: newTemp,
+              anomalyScore: currentAnomalyScore,
+            },
+          ].slice(-MAX_HISTORY_POINTS)
+        );
+
         periodicLogCounterRef.current += 1;
         if (periodicLogCounterRef.current >= 18) {
           periodicLogCounterRef.current = 0;
@@ -867,14 +991,18 @@ export function useTelemetry() {
   return {
     connectionStatus,
     dataSource,
+    isStale: dataSource === 'stale',
     backendMeta,
+    thresholds,
     lastUpdated,
     vitals,
     sensorStatus,
     mlAnalysis,
     ecgSamples: ecgStream.samples,
     ecgBatchId: ecgStream.batchId,
+    ecgSampleRateHz,
     telemetryLatencyMs,
+    historyPoints,
     deviceId: activeDeviceId,
     selectedDeviceId,
     onSelectDevice: setSelectedDeviceId,

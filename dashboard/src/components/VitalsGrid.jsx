@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { VitalCard } from './VitalCard';
+import { DEFAULT_THRESHOLDS } from '../hooks/useTelemetry';
 
 /**
  * VitalsGrid Component
@@ -7,9 +8,18 @@ import { VitalCard } from './VitalCard';
  * - Heart rate (bpm)
  * - Oxygen Saturation SpO₂ (%)
  * - Body temperature (°C)
+ * Thresholds match backend AlertService configuration.
  */
-export function VitalsGrid({ vitals, sensors }) {
+export function VitalsGrid({
+  vitals,
+  sensors,
+  thresholds = DEFAULT_THRESHOLDS,
+  historyPoints = [],
+  isStale = false,
+}) {
   const { heartRate, spo2, temperature } = vitals;
+  const cfg = thresholds || DEFAULT_THRESHOLDS;
+
   const hasHr = typeof heartRate === 'number' && Number.isFinite(heartRate);
   const hasSpo2 = typeof spo2 === 'number' && Number.isFinite(spo2);
   const hasTemp = typeof temperature === 'number' && Number.isFinite(temperature);
@@ -18,53 +28,73 @@ export function VitalsGrid({ vitals, sensors }) {
   const tempConnected = sensors?.temperatureProbe?.connected ?? true;
   const ecgConnected = sensors?.ecgModule?.connected ?? true;
 
-  // Heart rate status evaluation
-  const hrStatusType = !hasHr
+  const { hrSeries, spo2Series, tempSeries } = useMemo(() => {
+    return {
+      hrSeries: historyPoints.map((pt) => pt.heartRate),
+      spo2Series: historyPoints.map((pt) => pt.spo2),
+      tempSeries: historyPoints.map((pt) => pt.temperature),
+    };
+  }, [historyPoints]);
+
+  // Heart rate evaluation aligned with AlertService
+  const hrStatusType = isStale
+    ? 'warning'
+    : !hasHr
     ? 'disconnected'
-    : heartRate > 105 || heartRate < 50
+    : heartRate > cfg.hr_high || heartRate < cfg.hr_low
     ? 'warning'
     : 'normal';
-  const hrStatusText = !hasHr
+  const hrStatusText = isStale
+    ? 'Stale reading'
+    : !hasHr
     ? !pulseConnected && !ecgConnected
       ? 'Sensor disconnected'
       : 'Awaiting reading'
-    : heartRate > 105
+    : heartRate > cfg.hr_high
     ? 'Elevated rate'
-    : heartRate < 50
+    : heartRate < cfg.hr_low
     ? 'Low rate'
     : 'Within expected range';
 
-  // SpO2 status evaluation
-  const spo2StatusType = !hasSpo2
+  // SpO2 evaluation aligned with AlertService
+  const spo2StatusType = isStale
+    ? 'warning'
+    : !hasSpo2
     ? 'disconnected'
-    : spo2 < 92
+    : spo2 < cfg.spo2_critical
     ? 'alert'
-    : spo2 < 95
+    : spo2 < cfg.spo2_warning
     ? 'warning'
     : 'normal';
-  const spo2StatusText = !hasSpo2
+  const spo2StatusText = isStale
+    ? 'Stale reading'
+    : !hasSpo2
     ? !pulseConnected
       ? 'Sensor disconnected'
       : 'Awaiting reading'
-    : spo2 < 90
+    : spo2 < cfg.spo2_critical
     ? 'Low saturation'
-    : spo2 < 95
+    : spo2 < cfg.spo2_warning
     ? 'Borderline saturation'
     : 'Within expected range';
 
-  // Temperature status evaluation
-  const tempStatusType = !hasTemp
+  // Temperature evaluation aligned with AlertService
+  const tempStatusType = isStale
+    ? 'warning'
+    : !hasTemp
     ? 'disconnected'
-    : temperature > 37.8 || temperature < 35.5
+    : temperature > cfg.temp_high || temperature < cfg.temp_low
     ? 'warning'
     : 'normal';
-  const tempStatusText = !hasTemp
+  const tempStatusText = isStale
+    ? 'Stale reading'
+    : !hasTemp
     ? !tempConnected
       ? 'Sensor disconnected'
       : 'Awaiting reading'
-    : temperature > 37.8
+    : temperature > cfg.temp_high
     ? 'Elevated temperature'
-    : temperature < 35.5
+    : temperature < cfg.temp_low
     ? 'Low temperature'
     : 'Within expected range';
 
@@ -77,6 +107,8 @@ export function VitalsGrid({ vitals, sensors }) {
         unitHint="bpm"
         statusText={hrStatusText}
         statusType={hrStatusType}
+        sparklineValues={hrSeries}
+        precision={0}
       />
 
       <VitalCard
@@ -86,6 +118,8 @@ export function VitalsGrid({ vitals, sensors }) {
         unitHint="%"
         statusText={spo2StatusText}
         statusType={spo2StatusType}
+        sparklineValues={spo2Series}
+        precision={0}
       />
 
       <VitalCard
@@ -95,6 +129,8 @@ export function VitalsGrid({ vitals, sensors }) {
         unitHint="°C"
         statusText={tempStatusText}
         statusType={tempStatusType}
+        sparklineValues={tempSeries}
+        precision={1}
       />
     </section>
   );
