@@ -6,7 +6,7 @@ import { FileTextIcon, ExternalLinkIcon } from './Icons';
  * NHS / WHO Clinical Surveillance Institutional Header:
  * - Royal Dark Blue (#003087) top institutional utility bar
  * - NHS Blue (#005EB8) primary surveillance bar with crisp white typography
- * - Device selector / active node badge, workflow report link, live status & timestamp
+ * - NHS Institutional sub-navigation tabs (Live Monitor, Patients & Devices, Database Audit)
  */
 export function DashboardHeader({
   connectionStatus = 'connected',
@@ -17,6 +17,10 @@ export function DashboardHeader({
   devices = [],
   selectedDeviceId = '',
   onSelectDevice,
+  activeView = 'monitor',
+  onNavigate,
+  activePatientCount = 0,
+  databaseConnected = false,
 }) {
   const isConnected = connectionStatus === 'connected';
   const isReconnecting = connectionStatus === 'reconnecting';
@@ -78,7 +82,9 @@ export function DashboardHeader({
                 <option value="">Auto ({deviceId || 'Latest'})</option>
                 {devices.map((dev) => (
                   <option key={dev.device_id} value={dev.device_id}>
-                    {dev.device_id}
+                    {dev.patient_name
+                      ? `${dev.device_id} · ${dev.patient_name}`
+                      : dev.device_id}
                   </option>
                 ))}
               </select>
@@ -116,6 +122,43 @@ export function DashboardHeader({
           </div>
         </div>
       </div>
+
+      {onNavigate && (
+        <nav className="nhs-nav-bar" aria-label="Dashboard sections">
+          <div className="nhs-header-inner nhs-nav-inner">
+            <button
+              type="button"
+              className={`nhs-nav-tab ${activeView === 'monitor' ? 'tab-active' : ''}`}
+              aria-current={activeView === 'monitor' ? 'page' : undefined}
+              onClick={() => onNavigate('/')}
+            >
+              <span>Live Monitor</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nhs-nav-tab ${activeView === 'patients' ? 'tab-active' : ''}`}
+              aria-current={activeView === 'patients' ? 'page' : undefined}
+              onClick={() => onNavigate('/patients')}
+            >
+              <span>Patients &amp; Devices</span>
+              <span className="nhs-nav-count">{activePatientCount}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nhs-nav-tab ${activeView === 'database' ? 'tab-active' : ''}`}
+              aria-current={activeView === 'database' ? 'page' : undefined}
+              onClick={() => onNavigate('/database')}
+            >
+              <span>Database Audit</span>
+              <span className={`nhs-db-tag ${databaseConnected ? 'db-online' : 'db-mem'}`}>
+                {databaseConnected ? 'MongoDB' : 'Memory'}
+              </span>
+            </button>
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

@@ -2475,5 +2475,619 @@
   }
 }
 
+/* ==============================================================================
+   10. NHS Institutional Tabs, Active Patient Attribution, Roster & DB Audit
+   ============================================================================== */
+.nhs-nav-bar {
+  width: 100%;
+  background-color: #004691;
+  border-top: 1px solid #2b77c7;
+}
+
+.nhs-nav-inner {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nhs-nav-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.nhs-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: #dbe9f6;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.nhs-nav-tab:hover {
+  background-color: #003875;
+  color: #ffffff;
+}
+
+.nhs-nav-tab:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+.nhs-nav-tab.tab-active {
+  background-color: var(--color-page);
+  color: var(--color-nhs-dark);
+  border-bottom-color: var(--color-nhs-dark);
+}
+
+.nhs-nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  background-color: #003087;
+  color: #ffffff;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.nhs-nav-tab.tab-active .nhs-nav-count {
+  background-color: var(--color-nhs-blue);
+  color: #ffffff;
+}
+
+.nhs-db-tag {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.nhs-db-tag.db-online {
+  background-color: var(--color-accent-soft);
+  color: #005a2b;
+}
+
+.nhs-db-tag.db-mem {
+  background-color: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+/* Primary & Danger Clinical Buttons */
+.action-btn-nhs {
+  background-color: var(--color-nhs-blue);
+  color: #ffffff;
+  border: 1px solid var(--color-nhs-dark);
+  font-weight: 600;
+}
+
+.action-btn-nhs:hover:not(:disabled) {
+  background-color: var(--color-nhs-dark);
+  color: #ffffff;
+  border-color: var(--color-nhs-dark);
+}
+
+.action-btn-nhs:disabled,
+.action-btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.action-btn-danger {
+  background-color: var(--color-danger);
+  color: #ffffff;
+  border: 1px solid #a91e13;
+  font-weight: 600;
+}
+
+.action-btn-danger:hover:not(:disabled) {
+  background-color: #a91e13;
+  color: #ffffff;
+}
+
+/* Active Patient Strip on Live Monitor */
+.active-patient-strip {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.active-patient-strip.strip-unassigned {
+  border-left-color: var(--color-text-secondary);
+}
+
+.patient-strip-main {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.patient-strip-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: var(--radius-pill);
+  text-transform: uppercase;
+}
+
+.patient-strip-tag.tag-assigned {
+  background-color: var(--color-accent-soft);
+  color: #005a2b;
+  border: 1px solid var(--color-accent);
+}
+
+.patient-strip-tag.tag-unassigned {
+  background-color: var(--color-page);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.patient-strip-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.patient-strip-id {
+  padding: 1px 7px;
+  background-color: #e6f0fa;
+  color: var(--color-nhs-dark);
+  border: 1px solid #b5d0eb;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.patient-strip-details {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.patient-detail-item strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.patient-session-id {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.patient-strip-meta {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.tnum-inline {
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Shared NHS Panel Cards */
+.patient-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: clamp(12px, 1.5vw, 18px);
+  align-items: start;
+}
+
+.nhs-panel-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.panel-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.panel-header-wrap {
+  flex-wrap: wrap;
+}
+
+.panel-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-title-icon {
+  color: var(--color-nhs-blue);
+  flex-shrink: 0;
+}
+
+.panel-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.panel-count-pill {
+  padding: 1px 8px;
+  background-color: var(--color-page);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Patient Registration Form */
+.patient-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.patient-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.patient-form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.required-mark {
+  color: var(--color-danger);
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.field-inline-toggle {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-nhs-blue);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.field-input,
+.field-select,
+.roster-search-input,
+.inline-table-select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.field-input:disabled {
+  background-color: var(--color-page);
+  color: var(--color-text-muted);
+}
+
+.field-input:focus-visible,
+.field-select:focus-visible,
+.roster-search-input:focus-visible,
+.inline-table-select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.field-hint-warning {
+  font-size: 12px;
+  color: var(--color-warning);
+  background-color: var(--color-warning-soft);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-control);
+  padding: 6px 9px;
+}
+
+.patient-form-actions {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.form-feedback-banner {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.feedback-success {
+  background-color: var(--color-accent-soft);
+  color: #005a2b;
+  border-color: var(--color-accent);
+}
+
+.feedback-error {
+  background-color: var(--color-danger-soft);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+/* Roster & Database Audit Tables */
+.roster-toolbar,
+.audit-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.roster-search-input {
+  height: 30px;
+  min-width: 190px;
+  font-size: 12.5px;
+}
+
+.table-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table-empty-state {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  background-color: var(--color-page);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.nhs-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.nhs-data-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+  background-color: #f8fafb;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.nhs-data-table th.text-right {
+  text-align: right;
+}
+
+.nhs-data-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.nhs-data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.mono-cell {
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.strong-cell {
+  font-weight: 600;
+}
+
+.muted-dash {
+  color: var(--color-text-muted);
+}
+
+.inline-table-select {
+  height: 27px;
+  padding: 0 7px;
+  font-size: 12px;
+  max-width: 150px;
+}
+
+.actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-action-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.row-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.purge-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  margin-right: 4px;
+}
+
+/* Database Audit Workspace */
+.audit-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.5vw, 18px);
+}
+
+.audit-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.5vw, 18px);
+}
+
+.audit-kpi-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-nhs-blue);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.audit-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.audit-kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.15;
+}
+
+.audit-kpi-sub {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.audit-kpi-meta {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.audit-filter-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audit-filter-field {
+  min-width: 145px;
+  width: 155px;
+}
+
+@media (max-width: 1023px) {
+  .patient-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .nhs-nav-inner {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 0;
+  }
+
+  .nhs-nav-tab {
+    padding: 8px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .patient-form-row-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .roster-search-input,
+  .audit-filter-field {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+
 
 
