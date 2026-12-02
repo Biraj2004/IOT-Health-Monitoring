@@ -4,6 +4,7 @@ import {
   fetchDatabaseRecords,
   fetchDatabaseSummary,
 } from '../services/api';
+import { DeviceRegisterForm } from './DeviceRegisterForm';
 import { DatabaseIcon, RefreshIcon, TrashIcon } from './Icons';
 
 const COLLECTIONS = [
@@ -30,16 +31,16 @@ function formatShortTimestamp(raw) {
 /**
  * DatabaseAuditView Component
  * Live MongoDB Atlas & In-Memory Storage Audit Console:
- * - Displays active storage engine, collection counts, indexes, and TTL policy
- * - Inspects stored documents across patients, devices, vitals_records, and alerts
- * - Provides confirmation-guarded cleanup for unbound stray/test hardware nodes
+ * - Displays active storage engine, collection counts, indexes, and 15-day TTL policy
+ * - Supports partial relatable search across patients, devices, vitals_records, and alerts
+ * - Provides inline hardware node registration and guarded cleanup for unbound nodes
  */
 export function DatabaseAuditView({ onRegistryUpdated }) {
   const [summary, setSummary] = useState(null);
   const [activeCollection, setActiveCollection] = useState('vitals_records');
   const [records, setRecords] = useState([]);
-  const [deviceFilter, setDeviceFilter] = useState('');
-  const [patientFilter, setPatientFilter] = useState('');
+  const [searchFilter, setSearchFilter] = useState('');
+  const [showAddDevice, setShowAddDevice] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -62,8 +63,7 @@ export function DatabaseAuditView({ onRegistryUpdated }) {
           fetchDatabaseSummary({ signal: controller.signal }),
           fetchDatabaseRecords(activeCollection, {
             limit: 25,
-            deviceId: deviceFilter.trim() || undefined,
-            patientId: patientFilter.trim() || undefined,
+            search: searchFilter.trim() || undefined,
             signal: controller.signal,
           }),
         ]);
@@ -86,7 +86,7 @@ export function DatabaseAuditView({ onRegistryUpdated }) {
 
     fetchAudit();
     return () => controller.abort();
-  }, [activeCollection, deviceFilter, patientFilter, refreshTick]);
+  }, [activeCollection, searchFilter, refreshTick]);
 
   const handleConfirmDeleteDevice = async (deviceId) => {
     setCleanupMsg(null);
@@ -125,7 +125,7 @@ export function DatabaseAuditView({ onRegistryUpdated }) {
           </div>
           <div className="audit-kpi-meta">
             DB: {summary?.database_name || 'smarthealth_iot'} · TTL:{' '}
-            {summary?.ttl_days ?? 30}d
+            {summary?.ttl_days ?? 15}d
           </div>
         </article>
 
@@ -206,21 +206,22 @@ export function DatabaseAuditView({ onRegistryUpdated }) {
 
             <div className="audit-filter-inputs">
               <input
-                type="text"
-                className="roster-search-input audit-filter-field"
-                aria-label="Filter by patient ID"
-                placeholder="Filter Patient ID..."
-                value={patientFilter}
-                onChange={(e) => setPatientFilter(e.target.value)}
+                type="search"
+                className="roster-search-input audit-search-input"
+                aria-label="Relatable search across stored records"
+                placeholder="Search any partial word (e.g. esp, ana, pt, ward)..."
+                value={searchFilter}
+                onChange={(e) => setSearchFilter(e.target.value)}
               />
-              <input
-                type="text"
-                className="roster-search-input audit-filter-field"
-                aria-label="Filter by device ID"
-                placeholder="Filter Device ID..."
-                value={deviceFilter}
-                onChange={(e) => setDeviceFilter(e.target.value)}
-              />
+              {activeCollection === 'devices' && (
+                <button
+                  type="button"
+                  className={`action-btn ${showAddDevice ? 'action-btn-quiet' : 'action-btn-nhs'}`}
+                  onClick={() => setShowAddDevice((s) => !s)}
+                >
+                  <span>{showAddDevice ? 'Close' : '+ Add Device'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="action-btn action-btn-quiet"
@@ -233,6 +234,20 @@ export function DatabaseAuditView({ onRegistryUpdated }) {
             </div>
           </div>
         </div>
+
+        {activeCollection === 'devices' && showAddDevice && (
+          <div className="device-inline-box">
+            <DeviceRegisterForm
+              compact
+              onDeviceAdded={() => {
+                reloadAuditData();
+                if (onRegistryUpdated) {
+                  onRegistryUpdated();
+                }
+              }}
+            />
+          </div>
+        )}
 
         {cleanupMsg && (
           <div

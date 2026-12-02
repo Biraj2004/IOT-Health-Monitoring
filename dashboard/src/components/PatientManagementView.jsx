@@ -6,6 +6,7 @@ import {
   updatePatient,
 } from '../services/api';
 import { UserPlusIcon, UsersIcon } from './Icons';
+import { DeviceRegisterForm } from './DeviceRegisterForm';
 
 const EMPTY_FORM = {
   patient_id: '',
@@ -58,19 +59,25 @@ export function PatientManagementView({
   }, [devices, form.device_id]);
 
   const filteredPatients = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const tokens = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return patients.filter((pat) => {
       if (statusFilter !== 'all' && pat.status !== statusFilter) {
         return false;
       }
-      if (!q) return true;
-      return (
-        String(pat.patient_id || '').toLowerCase().includes(q) ||
-        String(pat.name || '').toLowerCase().includes(q) ||
-        String(pat.ward || '').toLowerCase().includes(q) ||
-        String(pat.bed || '').toLowerCase().includes(q) ||
-        String(pat.device_id || '').toLowerCase().includes(q)
-      );
+      if (tokens.length === 0) return true;
+      const haystack = [
+        pat.patient_id,
+        pat.name,
+        pat.ward,
+        pat.bed,
+        pat.device_id,
+        pat.active_session_id,
+        pat.status,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return tokens.every((tok) => haystack.includes(tok));
     });
   }, [patients, statusFilter, searchQuery]);
 
@@ -97,8 +104,8 @@ export function PatientManagementView({
   const handleSubmit = async (e) => {
     e.preventDefault();
     const ageNum = Number(form.age);
-    if (!form.name.trim() || !form.ward.trim() || !form.bed.trim()) {
-      setFeedback({ type: 'error', text: 'Name, Ward, and Bed are required.' });
+    if (!form.name.trim()) {
+      setFeedback({ type: 'error', text: 'Full Name is required.' });
       return;
     }
     if (!Number.isInteger(ageNum) || ageNum < 0 || ageNum > 130) {
@@ -110,12 +117,14 @@ export function PatientManagementView({
     setFeedback(null);
     try {
       const normalizedDevice = form.device_id.trim() || null;
+      const normalizedWard = form.ward.trim() || null;
+      const normalizedBed = form.bed.trim() || null;
       if (editingPatientId) {
         const updated = await updatePatient(editingPatientId, {
           name: form.name.trim(),
           age: ageNum,
-          ward: form.ward.trim(),
-          bed: form.bed.trim(),
+          ward: normalizedWard,
+          bed: normalizedBed,
           device_id: normalizedDevice,
         });
         setFeedback({
@@ -127,15 +136,15 @@ export function PatientManagementView({
           patient_id: form.patient_id.trim() || null,
           name: form.name.trim(),
           age: ageNum,
-          ward: form.ward.trim(),
-          bed: form.bed.trim(),
+          ward: normalizedWard,
+          bed: normalizedBed,
           device_id: normalizedDevice,
         });
         setFeedback({
           type: 'success',
           text: created.device_id
-            ? `Registered ${created.patient_id} (${created.name}) and bound to ${created.device_id}.`
-            : `Registered ${created.patient_id} (${created.name}).`,
+            ? `Registered ${created.patient_id} (${created.name} · ${created.ward} / ${created.bed}) and bound to ${created.device_id}.`
+            : `Registered ${created.patient_id} (${created.name} · ${created.ward} / ${created.bed}).`,
         });
       }
       resetForm();
@@ -208,8 +217,9 @@ export function PatientManagementView({
 
   return (
     <div className="patient-workspace-grid">
-      {/* Left Card: Registration / Edit Form */}
-      <article className="nhs-panel-card" aria-label="Patient Registration Form">
+      {/* Left Stack: Patient Registration + Standalone Device Registration */}
+      <div className="patient-left-stack">
+        <article className="nhs-panel-card" aria-label="Patient Registration Form">
         <div className="panel-card-header">
           <div className="panel-title-wrap">
             <UserPlusIcon size={16} className="panel-title-icon" />
@@ -253,7 +263,7 @@ export function PatientManagementView({
               id="pat-name-input"
               type="text"
               className="field-input"
-              placeholder="e.g. Ananya Sen"
+              placeholder="e.g. Peter Parker"
               value={form.name}
               required
               maxLength={120}
@@ -281,14 +291,13 @@ export function PatientManagementView({
 
             <div className="patient-form-field">
               <label className="field-label" htmlFor="pat-ward-input">
-                Ward <span className="required-mark">*</span>
+                Ward
               </label>
               <input
                 id="pat-ward-input"
                 type="text"
                 className="field-input"
-                placeholder="Ward 2"
-                required
+                placeholder="Auto (Ward 1) if blank"
                 maxLength={64}
                 value={form.ward}
                 onChange={(e) => setForm((f) => ({ ...f, ward: e.target.value }))}
@@ -297,14 +306,13 @@ export function PatientManagementView({
 
             <div className="patient-form-field">
               <label className="field-label" htmlFor="pat-bed-input">
-                Bed <span className="required-mark">*</span>
+                Bed
               </label>
               <input
                 id="pat-bed-input"
                 type="text"
                 className="field-input"
-                placeholder="B-04"
-                required
+                placeholder="Auto (B-01..) if blank"
                 maxLength={32}
                 value={form.bed}
                 onChange={(e) => setForm((f) => ({ ...f, bed: e.target.value }))}
@@ -398,7 +406,18 @@ export function PatientManagementView({
             </button>
           </div>
         </form>
-      </article>
+        </article>
+
+        <article className="nhs-panel-card" aria-label="Register Hardware Node">
+          <div className="panel-card-header">
+            <div className="panel-title-wrap">
+              <h2 className="panel-card-title">Add hardware device</h2>
+              <span className="panel-count-pill">{devices.length} registered</span>
+            </div>
+          </div>
+          <DeviceRegisterForm onDeviceAdded={onRegistryUpdated} />
+        </article>
+      </div>
 
       {/* Right Card: Patient & Hardware Roster */}
       <article className="nhs-panel-card" aria-label="Registered Patients Roster">
@@ -414,7 +433,7 @@ export function PatientManagementView({
               type="search"
               className="roster-search-input"
               aria-label="Filter patients by ID, name, ward, or device"
-              placeholder="Search ID, name, ward..."
+              placeholder="Search relatable (ID, name, ward, node)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />

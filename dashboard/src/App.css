@@ -2701,9 +2701,39 @@
 /* Shared NHS Panel Cards */
 .patient-workspace-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
   gap: clamp(12px, 1.5vw, 18px);
   align-items: start;
+}
+
+.patient-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.5vw, 18px);
+  min-width: 0;
+}
+
+.device-inline-box {
+  background-color: var(--color-page);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  padding: 12px 14px;
+}
+
+.device-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.device-inline-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.audit-search-input {
+  min-width: 260px;
 }
 
 .nhs-panel-card {
@@ -3073,7 +3103,8 @@
     gap: 5px;
   }
 
-  .patient-form-row-3 {
+  .patient-form-row-3,
+  .device-inline-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -3082,7 +3113,8 @@
   }
 
   .roster-search-input,
-  .audit-filter-field {
+  .audit-filter-field,
+  .audit-search-input {
     width: 100%;
     min-width: 0;
   }

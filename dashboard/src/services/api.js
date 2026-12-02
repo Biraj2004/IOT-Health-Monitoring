@@ -219,6 +219,14 @@ export function fetchDevices({ signal } = {}) {
   return requestJson('/api/devices', { signal });
 }
 
+export function registerDevice(payload, { signal } = {}) {
+  return requestJson('/api/devices', {
+    method: 'POST',
+    body: payload,
+    signal,
+  });
+}
+
 export function deleteDevice(deviceId, { purgeTelemetry = false, signal } = {}) {
   return requestJson(`/api/devices/${encodeURIComponent(deviceId)}`, {
     method: 'DELETE',
@@ -271,10 +279,10 @@ export function fetchDatabaseSummary({ signal } = {}) {
 
 export function fetchDatabaseRecords(
   collection,
-  { limit = 25, deviceId, patientId, signal } = {}
+  { limit = 25, deviceId, patientId, search, signal } = {}
 ) {
   return requestJson(`/api/database/records/${encodeURIComponent(collection)}`, {
-    params: { limit, device_id: deviceId, patient_id: patientId },
+    params: { limit, device_id: deviceId, patient_id: patientId, search },
     signal,
   });
 }
